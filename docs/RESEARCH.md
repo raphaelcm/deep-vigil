@@ -1,6 +1,6 @@
 # Deep Vigil: Research and Tech Tree
 
-> **Status:** Draft v0.1, for review.
+> **Status:** Draft v0.2, for review.
 > **Related docs:** SPEC [§8.4](SPEC.md#84-research-and-engineering) covers the system rules. [ALIENS.md](ALIENS.md) defines the autopsy and capture sources.
 > **Names:** item names are placeholders. Numbers are relative or illustrative until balancing.
 
@@ -63,7 +63,15 @@
 
 - **Salvage depends on how the fight went.** A craft brought down gently in the air (SPEC §8.2), terrain left mostly intact, and fewer explosives all mean more Alloy and Cores recovered. Blowing everything up has a material cost.
 - **Selling:** surplus can be sold, but **market saturation** (SPEC §8.4) drops prices as you sell more of an item, and prices recover over time. This blocks the original game's manufacture-to-sell exploit.
-- **Meridian supply line:** until the Meridian reveal (SPEC §3.5), some advanced human gear can be **bought** from Meridian. If you expose Meridian, that catalog disappears. If you use Meridian quietly, the catalog stays, but every purchase leaks your loadouts to the aliens.
+- **Meridian supply line (decided: early T2 gear at a premium):** until the Meridian reveal (SPEC §3.5), the player can **buy** from Meridian **before researching it themselves**, at high prices:
+  - composite plate
+  - recon and medical drones
+  - Talon airframe parts
+  - coherent sidearms
+
+  Meridian gear performs *suspiciously* well against certain aliens. That is a foreshadowing clue the player can notice in hindsight.
+  - **If you expose Meridian,** the catalog disappears, and gear you already bought stays.
+  - **If you use Meridian quietly,** the catalog stays, but every purchase leaks your loadouts to the aliens, which sharpens their countermoves.
 
 ---
 
@@ -151,7 +159,9 @@ Soldiers choose **one armor** per mission. Upper tiers **branch**.
 | T3 | **Suppressant** | Implant Extraction and Biomass | Keeps Carriers stable (ALIENS §3.5) | Emergence risk rises each mission |
 | T3 | **Husk Reversal** | **Capture: Matron** | Stunned and extracted Husks can be saved | Saved people return traumatized; Medical Bay time |
 | T3 | **Gene therapy** (augment) | Research and Biomass | Permanent stat boost to one area (vision, reflexes, toughness) | **Irreversible.** Fatigue recovery slows |
-| T3 | **Cybernetics** (augment) | Alloy and a Core | Replace a critically injured limb, or add a combat implant | **Irreversible.** Psi Compatibility drops to zero |
+| T3 | **Cybernetics** (augment) | Alloy and a Core | Replace a critically injured limb, or add a combat implant | **Irreversible** |
+
+**One augment path per soldier (decided).** Each soldier can take **only one** of gene therapy, cybernetics, or a psi implant (§4.5). The choice is permanent, so every augmented veteran is distinct. A cybernetic limb replacement for a critical injury also counts as choosing the cybernetics path.
 
 ### 4.4 Sensors and intel
 
@@ -176,7 +186,7 @@ Soldiers choose **one armor** per mission. Upper tiers **branch**.
 | T2 | **Psionic Organ** (study) | Whisperer autopsy | Unlocks psi defenses | — |
 | T2 | **Psi Dampener** (worn) | Psionic Organ | Resist panic and mind control | Takes an item slot |
 | T3 | **Psi Compatibility scan** | Psionic Organ | Reveals each soldier's Psi Compatibility | — |
-| T3 | **Psi implant** | **Capture: Cantor** and psi tissue | Creates Psi Operatives (SPEC §6.3.1) | Rejection, detection, bleed-through |
+| T3 | **Psi implant** | **Capture: Cantor** and psi tissue | Creates Psi Operatives (SPEC §6.3.1) | Rejection, detection, bleed-through. Counts as the soldier's one augment path (§4.3) |
 | T3 | **Mind Shield** (base facility) | Psi implant | Protects a Watch from psionic attack and hides it from the Bloom | Large power draw |
 | T4 | **Advanced implants** | **Capture: Hierarch** | Dominate; longer range; implant upgrades | Stronger Hierarch Reach in the endgame |
 | T4 | **Psi shielding** | *Crystal Exoskeleton* (Hierarch autopsy) | Squad-wide psi barrier ability | — |
@@ -277,8 +287,10 @@ What a typical player fields by act, on Normal:
 
 ## 7. Open questions
 
-1. **Coherent versus skipping straight to plasma:** keep four weapon tiers, or merge Coherent and Plasma into one alien-derived tier for a tighter tree?
-2. **Bloom-tech weapons:** keep them (thematic, creepy) or move them to a stretch goal?
-3. **Augment exclusivity:** should gene therapy and cybernetics exclude each other, or exclude psi implants? Exclusion would make soldiers more distinct.
-4. **Meridian catalog:** what should it sell? Suggestion: early access to T2 armor and drones at a premium.
-5. **Material count:** five materials (Credits, Alloy, Biomass, Cores, Psi tissue), or collapse Biomass and Psi tissue into one?
+All five are decided:
+
+1. ~~Weapon tiers~~: keep all 4 (Conventional, Coherent, Plasma, Bloom-tech).
+2. ~~Bloom-tech~~: in at launch.
+3. ~~Augments~~: one path per soldier (gene therapy, cybernetics, or psi implant).
+4. ~~Meridian catalog~~: early T2 gear at a premium (§2.3).
+5. ~~Materials~~: keep 5.

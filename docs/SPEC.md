@@ -830,3 +830,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D28 | **Carriers:** a Suppressant keeps implanted soldiers stable, with Brood-sense and a visible emergence risk that rises each mission (ALIENS §3.5) | 2026-12-11 | |
 | D29 | **Hierarch capture** is one telegraphed, retryable story mission; each retry costs time as the Bloom advances (ALIENS §3.9) | 2026-12-11 | |
 | D30 | **Alien naming:** soldier slang in barks and the UI; true names and histories revealed by research (ALIENS header) | 2026-12-11 | |
+| D31 | **Four weapon tiers** (Conventional, Coherent, Plasma, Bloom-tech), with Bloom-tech in at launch (RESEARCH §4.1) | 2026-12-11 | |
+| D32 | **One augment path per soldier:** gene therapy, cybernetics, *or* a psi implant (RESEARCH §4.3) | 2026-12-11 | |
+| D33 | **Five materials:** Credits, Alloy, Biomass, Cores, Psi tissue (RESEARCH §2.3) | 2026-12-11 | |
+| D34 | **Meridian catalog:** early T2 gear at a premium; it leaks loadouts on the quiet path (RESEARCH §2.3) | 2026-12-11 | |
