@@ -23,6 +23,7 @@ const C_RATTLER := Color(0.62, 0.30, 0.95)
 const C_PHOSPHOR := Color(0.55, 1.0, 0.55)
 const C_WARN := Color(1.0, 0.62, 0.20)
 const C_TARGET := Color(1.0, 0.22, 0.18)
+const C_HOLD := Color(1.0, 0.25, 0.15, 0.28)  # overwatch will hold fire at targets on these tiles
 const C_BANKED := Color(0.45, 1.0, 0.55, 0.30)  # tiles already paid for this turn (free to walk)
 const C_PREVIEW := Color(1.0, 0.75, 0.25)
 const BAND_COLORS := [Color(0.3, 0.85, 1.0, 0.26), Color(0.3, 0.85, 1.0, 0.13), Color(1.0, 0.8, 0.3, 0.09), Color(1.0, 0.6, 0.25, 0.05)]
@@ -445,6 +446,24 @@ func _refresh_marks() -> void:
 		ring.scale = Vector3.ONE * (1.35 if a == aim_target and preview == null else 1.0)
 
 
+var _held_cache_key := ""
+var _held_cache: Array = []
+
+
+## Tiles this soldier can see where overwatch would hold fire, because a squadmate is in the line.
+func _held_fire_tiles(u) -> Array:
+	var key := "%d|%s|%d|%s" % [u.id, u.pos, battle.map.revision, str(battle.living(Unit.Side.VIGIL).map(func(v): return v.pos))]
+	if key == _held_cache_key:
+		return _held_cache
+	var out: Array = []
+	for t in battle.visible_from(u):
+		if t != u.pos and battle.map.walkable(t) and not battle.friendlies_in_fire_line(u, t).is_empty():
+			out.append(t)
+	_held_cache_key = key
+	_held_cache = out
+	return out
+
+
 func _refresh_overlay() -> void:
 	var m: TacMap = battle.map
 	for i in range(m.width * m.height):
@@ -460,6 +479,10 @@ func _refresh_overlay() -> void:
 					var t := Vector2i(x, y)
 					if m.in_bounds(t) and Los.dist(t, hover) <= r + 0.01:
 						overlay_mm.set_instance_color(m.idx(t), Color(1.0, 0.45, 0.1, 0.45))
+		return
+	if selected.overwatch > 0:
+		for t in _held_fire_tiles(selected):
+			overlay_mm.set_instance_color(m.idx(t), C_HOLD)
 		return
 	if selected.pips <= 0 and selected.move_credit < 1.0:
 		return
@@ -486,6 +509,8 @@ func _refresh_hud() -> void:
 		var lines: Array = []
 		lines.append("%s — %s" % [u.name, u.role])
 		lines.append("HP %d/%d   Aim %d   Reactions %d   Grenades %d" % [u.hp, u.max_hp, u.aim, u.reactions, u.grenades])
+		if u.overwatch > 0:
+			lines.append("ON OVERWATCH: red tiles = holds fire there (squadmate in the line).")
 		lines.append("ACTION PIPS  %s  %d of %d left%s" % ["●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips), u.pips, Unit.MAX_PIPS,
 			("   OVERWATCH x%d" % u.overwatch) if u.overwatch > 0 else ""])
 		if u.move_credit >= 0.5:
@@ -502,7 +527,8 @@ func _refresh_hud() -> void:
 		else:
 			var parts: Array = []
 			for a in targets:
-				parts.append("%s %d%%" % [a.role, battle.hit_chance(u, a, shot_mode)["total"]])
+				var warn := " ⚠" if not battle.friendlies_in_fire_line(u, a.pos).is_empty() else ""
+				parts.append("%s %d%%%s" % [a.role, battle.hit_chance(u, a, shot_mode)["total"], warn])
 			lines.append("◉ IN SIGHT: " + ",  ".join(parts) + "   (T: show)")
 		hud_unit.text = "\n".join(lines)
 	else:
@@ -538,6 +564,11 @@ func _hover_text() -> String:
 					lines.append("   %-14s %+d" % [p[0], p[1]])
 			lines.append("")
 			lines.append("Damage %d–%d" % [selected.weapon["dmg"][0], selected.weapon["dmg"][1]])
+			var risk: Array = battle.friendlies_in_fire_line(selected, occupant.pos)
+			if not risk.is_empty():
+				lines.append("")
+				lines.append("⚠ IN THE LINE OF FIRE: " + ", ".join(risk.map(func(f): return f.name.get_slice(" ", 0))))
+				lines.append("   A miss can hit them (%d%% per soldier it passes)." % int(Battle.STRAY_HIT_UNIT * 100))
 		else:
 			lines.append("No line of sight from %s." % selected.name.get_slice(" ", 0))
 		return "\n".join(lines)
@@ -822,6 +853,10 @@ func _play(events: Array) -> void:
 				var al = battle.units[e["unit"]]
 				_log("CONTACT! %s sighted, moving." % al.role)
 				await _contact(al.pos, al.pos)
+			"check_fire":
+				var names: Array = e["friendlies"].map(func(id): return _name_of(id))
+				_log("%s holds fire — %s in the line." % [_name_of(e["unit"]), ", ".join(names)])
+				_float_text(battle.units[e["unit"]].pos, "HOLD", C_PREVIEW)
 			"reaction":
 				_log("REACTION FIRE: %s!" % _name_of(e["unit"]))
 			"shot":
@@ -939,15 +974,37 @@ func _float_text(t: Vector2i, text: String, col: Color) -> void:
 func _maybe_screenshot() -> void:
 	var path := ""
 	var demo := false
+	var demo_ow := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
 			path = arg.substr(7)
 		if arg == "--demo":
 			demo = true
+		if arg == "--demo-overwatch":
+			demo_ow = true
 	if path == "":
 		return
 	scripted = true
 	await get_tree().create_timer(0.6).timeout
+	if demo_ow:
+		# One soldier steps forward, the one behind goes on overwatch: shows held-fire lanes and the ⚠ warning.
+		var squad: Array = battle.living(Unit.Side.VIGIL)
+		var front = squad[0]
+		var s2: Dictionary = battle.reachable_for(front, 1)
+		var best = front.pos
+		for t in s2["cost"]:
+			if t.y < best.y:
+				best = t
+		await _do(battle.move(front, best))
+		selected = squad[1]
+		await _do(battle.set_overwatch(squad[1]))
+		selected = squad[1]
+		_refresh_all()
+		await get_tree().create_timer(0.8).timeout
+		get_viewport().get_texture().get_image().save_png(path)
+		print("screenshot saved: ", path)
+		get_tree().quit()
+		return
 	if demo:
 		# Hover the farthest reachable tile toward the enemy to show rings, path and HUD.
 		var best = selected.pos

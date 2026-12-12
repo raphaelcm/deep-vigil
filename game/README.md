@@ -57,6 +57,7 @@ The simulation core has headless tests:
 - **Missed shots travel on as projectiles** and can damage terrain or hit other units.
 - Destructible walls and objects. Frag grenades.
 - Moves halt on new contact, and you pay only for the distance walked.
+- **Fire discipline:** a soldier on overwatch holds fire if a squadmate could be hit by a miss, and keeps the pip. Deliberate shots warn ⚠ when a squadmate is in the line of fire. Select a soldier on overwatch to see red tiles where they'd hold fire. Aliens have no such discipline.
 - Overwatch: each reserved pip pays for one reaction shot, and the Reactions stat sets the penalty.
 - Two alien types with **perception-limited AI** (D3):
   - **Whisperers:** ranged attackers with shared sight.

@@ -23,6 +23,7 @@ func _init() -> void:
 	test_hit_chance()
 	test_move_pips()
 	test_overwatch()
+	test_check_fire()
 	test_contact_stops_move()
 	test_banked_movement()
 	test_stray_destroys_terrain()
@@ -154,6 +155,30 @@ func test_overwatch() -> void:
 	var reactions := ev.filter(func(x): return x["type"] == "reaction")
 	check(not reactions.is_empty(), "moving in view triggers reaction fire")
 	check(a.overwatch < 4, "reaction shot consumes an overwatch pip")
+
+
+func test_check_fire() -> void:
+	var b = blank_battle(16, 16)
+	var a := soldier(b, Vector2i(8, 14))
+	var mate := soldier(b, Vector2i(8, 4))  # beyond where the alien will step: right in the overshoot
+	var e := soldier(b, Vector2i(8, 1), Unit.Side.ALIEN)
+	e.vision = 20.0
+	check(b.friendlies_in_fire_line(a, Vector2i(8, 6)).has(mate), "squadmate behind the target is in the line of fire")
+	check(b.friendlies_in_fire_line(a, Vector2i(2, 9)).is_empty(), "a shot elsewhere is clear")
+	b._begin_side(Unit.Side.VIGIL)
+	b.set_overwatch(a)
+	b._begin_side(Unit.Side.ALIEN)
+	var ev: Array = b.move(e, Vector2i(8, 3))
+	check(ev.filter(func(x): return x["type"] == "reaction").is_empty(), "overwatch holds fire with a squadmate in the line")
+	check(ev.filter(func(x): return x["type"] == "check_fire").size() == 1, "held fire is reported once per move")
+	check(a.overwatch == 4, "holding fire keeps the overwatch pips")
+	# Full cover between the shooter's line and the mate protects them, so overwatch is free to fire.
+	var b2 = blank_battle(16, 16)
+	var s2 := soldier(b2, Vector2i(8, 14))
+	var mate2 := soldier(b2, Vector2i(8, 4))
+	for x in range(5, 12):
+		b2.map.set_wall_n(Vector2i(x, 5), TacMap.Cover.FULL)
+	check(not b2.friendlies_in_fire_line(s2, Vector2i(8, 7)).has(mate2), "a full wall shields a squadmate from strays")
 
 
 func test_contact_stops_move() -> void:

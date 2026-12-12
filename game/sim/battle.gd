@@ -16,6 +16,9 @@ const RANGE_PENALTY_PER_TILE := 3
 const GRAZE_BAND := 10
 const FLANK_BONUS := 10
 const STRAY_HIT_UNIT := 0.35
+const STRAY_SPREAD := 1.0       # a miss deviates up to this many tiles sideways at the target
+const STRAY_OVERSHOOT := 8.0    # and flies this far past it
+const FIRE_LINE_RAYS := 9       # rays sampled across the spread when asking "who could a miss hit?"
 const STRAY_HIT_HALF := 0.5
 
 const WEAPONS := {
@@ -257,6 +260,7 @@ func move(u: Unit, dest: Vector2i) -> Array:
 	var known_enemies := _enemies_known_to(u)
 	var was_revealed := u.side == Unit.Side.ALIEN and vigil_visible.has(u.pos)
 	var segment: Array = [u.pos]
+	var held_logged := {}
 	for step in path:
 		u.pos = step
 		segment.append(step)
@@ -267,7 +271,13 @@ func move(u: Unit, dest: Vector2i) -> Array:
 			ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
 			segment = [u.pos]
 			ev.append({"type": "revealed", "unit": u.id})
-		var watchers := _reaction_watchers(u)
+		var rw := _reaction_watchers(u)
+		var watchers: Array = rw[0]
+		for h in rw[1]:
+			var key := "%d>%d" % [h[0].id, u.id]
+			if not held_logged.has(key):
+				held_logged[key] = true
+				ev.append({"type": "check_fire", "unit": h[0].id, "target": u.id, "friendlies": h[1].map(func(f): return f.id)})
 		if not watchers.is_empty():
 			ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
 			segment = [u.pos]
@@ -469,12 +479,52 @@ func _begin_side(s: int) -> void:
 			u.overwatch = 0
 
 
+## Tiles a missed shot from `from` at `target` could pass through: the stray wedge, sampled with
+## several rays, each stopped by full cover (as a real stray would be). Excludes both end tiles.
+func fire_line_tiles(from: Vector2i, target: Vector2i) -> Dictionary:
+	var out := {}
+	var a := Los.center(from)
+	var b := Los.center(target)
+	if a.distance_to(b) < 0.01:
+		return out
+	var dir := (b - a).normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	for i in range(FIRE_LINE_RAYS):
+		var off := lerpf(-STRAY_SPREAD, STRAY_SPREAD, float(i) / (FIRE_LINE_RAYS - 1))
+		var far := a + ((b + perp * off) - a).normalized() * (a.distance_to(b) + STRAY_OVERSHOOT)
+		for c in Los.trace(map, a, far):
+			if c["kind"] == "edge":
+				if c["cover"] == TacMap.Cover.FULL:
+					break
+			else:
+				var t: Vector2i = c["tile"]
+				if not map.in_bounds(t) or map.obj_at(t) == TacMap.Cover.FULL:
+					break
+				if t != target:
+					out[t] = true
+	return out
+
+
+## The shooter's own side standing where a miss at that tile could hit them.
+func friendlies_in_fire_line(shooter: Unit, target: Vector2i) -> Array:
+	var tiles := fire_line_tiles(shooter.pos, target)
+	return units.filter(func(f): return f.alive and f != shooter and f.side == shooter.side and tiles.has(f.pos))
+
+
+## Units on overwatch that would react to this mover. Vigil soldiers practise fire discipline:
+## they hold fire if a squadmate is in the line of fire. Aliens do not care.
+## Returns [watchers that fire, [watcher, friendlies] pairs that held fire].
 func _reaction_watchers(mover: Unit) -> Array:
-	var out: Array = []
+	var fire: Array = []
+	var held: Array = []
 	for w in units:
 		if w.alive and w.side != mover.side and w.overwatch > 0 and can_see(w, mover.pos):
-			out.append(w)
-	return out
+			var blocking: Array = friendlies_in_fire_line(w, mover.pos) if w.side == Unit.Side.VIGIL else []
+			if blocking.is_empty():
+				fire.append(w)
+			else:
+				held.append([w, blocking])
+	return [fire, held]
 
 
 func _resolve_shot(u: Unit, target: Unit, mode: String, reaction: bool) -> Array:
@@ -509,8 +559,8 @@ func _stray(u: Unit, target: Unit, shot: Dictionary) -> Array:
 	var b := Los.center(target.pos)
 	var dir := (b - a).normalized()
 	var perp := Vector2(-dir.y, dir.x)
-	var aim_pt := b + perp * rng.randf_range(-1.0, 1.0)
-	var far := a + (aim_pt - a).normalized() * (a.distance_to(b) + 8.0)
+	var aim_pt := b + perp * rng.randf_range(-STRAY_SPREAD, STRAY_SPREAD)
+	var far := a + (aim_pt - a).normalized() * (a.distance_to(b) + STRAY_OVERSHOOT)
 	for c in Los.trace(map, a, far):
 		if c["kind"] == "edge":
 			var cov: int = c["cover"]
