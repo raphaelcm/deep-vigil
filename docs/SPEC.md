@@ -1,0 +1,539 @@
+# Planetary Defense: High-Level Game Spec
+
+> **Status:** Draft v0.1, for review and iteration.
+> **Working title:** *Planetary Defense*. Every name in this document (organization, aliens, craft, technology) is a placeholder.
+> **Research behind this spec:**
+> - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
+> - [Firaxis XCOM / XCOM 2](research/02-firaxis-xcom-2012-2017.md)
+> - [Film, TV and fiction references](research/03-film-tv-references.md)
+
+---
+
+## 1. Vision
+
+**One line:** a single-player alien-invasion strategy game. It combines the depth and systemic chaos of the 1994 original with the readability of the Firaxis remakes, and is told through the grime, dread and gallows humor of space marines fighting a hive.
+
+**Pillars.** Every feature must serve at least one. A feature that serves none is cut.
+
+1. **Your soldiers are people.** Named, voiced through barks, scarred, tired and bonded. Losing one should hurt.
+2. **Fear of the unknown.** Darkness, motion-tracker pings, aliens you haven't identified yet. Information is earned, by research, captures, sensors and scouting.
+3. **The world is breakable.** Walls blow open, floors collapse, acid eats cover, fires spread. Missed shots hit something.
+4. **Every choice is readable.** Deep systems, transparent presentation. The player always knows what an action will cost and what could happen. No hidden dice.
+5. **The war pushes back.** The aliens escalate, nations lose faith, and costs pile up. Comebacks are hard but possible.
+6. **Turn alien technology against them.** Research is the turning point of the war, and every breakthrough has a price.
+
+**What it is not:**
+- A multiplayer game.
+- A live-service game.
+- A remake of any existing game: no copied names, units, maps or art. It is a game in the genre.
+- Photorealistic.
+
+---
+
+## 2. Target experience and accessibility
+
+**Audience.** Lapsed X-COM fans with less free time than in 1994, and newcomers who have played Firaxis XCOM.
+
+**Session shape.**
+- A tactical mission takes 20–40 minutes.
+- A campaign runs about 25–40 hours on normal difficulty, with shorter and longer campaign lengths available.
+- Saving is allowed at any time outside Ironman.
+
+**Accessibility commitments.** These are first-class features, not polish.
+
+- **Separate difficulty axes, not a single dial:**
+  - *Tactical:* alien stats and AI aggression.
+  - *Strategic:* funding, escalation speed.
+  - *Attrition:* recovery time, injury severity.
+  - *Ironman:* on or off.
+- **Story-friendly options:**
+  - *Tactical rewind:* undo the last action, limited charges per mission, off by default in Ironman.
+  - *Second Chance:* a soldier's first death becomes a critical wound instead.
+- **Honest numbers:**
+  - The hit chance shown is the real hit chance. The encyclopedia lists real stats.
+  - Optional luck smoothing (see §5.4) is disclosed by name, never hidden.
+- **Preview everything before commit:**
+  - Movement path with action-point cost.
+  - Shot odds with a modifier breakdown.
+  - Grenade blast radius, plus which cover it will destroy.
+  - Reaction-fire danger tiles.
+- **Remove repetitive work:**
+  - Persistent loadouts with auto-restock.
+  - One-click "sell surplus".
+  - Batch manufacturing.
+  - Auto-resolve for routine interceptions, with the odds shown.
+- **Presentation:**
+  - Full remapping. Mouse-only play and keyboard-only play are both possible.
+  - Scalable UI text. Colorblind-safe palettes, with shape-coded team markers as well as color.
+  - Subtitles for all barks.
+  - Optional reduced gore and reduced flashing.
+- **Teaching:** a playable prologue mission teaches the basics. After that, contextual tips, with no long scripted tutorial.
+
+---
+
+## 3. Setting and story
+
+### 3.1 Premise
+
+It is the near future, about 2040, in a used-future world with orbital industry already underway. Unexplained disappearances and "meteor" strikes rise sharply, and then a conventional military response to a landing site ends in a massacre on live broadcast. (This is the prologue mission. It draws on the beach-landing disaster in *Edge of Tomorrow* and the failed first contact in *Independence Day*.)
+
+From that wreckage a coalition of nations founds a small covert multinational force. Placeholder name: **Planetary Defense Command (PDC)**. It is funded by an oversight body, placeholder name **the Directorate**, and is equal parts elite unit and political scapegoat. (This draws on *UFO* (1970) and the original X-COM.)
+
+### 3.2 The enemy: "the Brood Concord" (placeholder)
+
+The invaders are not a single species. They are a **hive ecology** run by a small ruling caste, with client species and engineered bioforms. The design starts from their ecology: they **seed** worlds. Each Earth mission type serves one stage of a breeding and terraforming cycle, so every alien behavior has a reason players can eventually understand.
+
+| Stage | What the aliens are doing | What the player sees |
+|---|---|---|
+| Survey | Scouting and sampling | Small craft, abductions, cattle mutilations |
+| Harvest | Collecting biomass and genetic stock | Harvest and abduction missions, missing towns |
+| Infiltration | Human proxies and pacts with governments | Nations quietly defecting, infiltrator units |
+| Seeding | Planting nests, spreading alien growth ("the Bloom") | Infested zones on the globe, hive missions |
+| Conversion | Terraforming whole regions | Late-game maps of mutated alien terrain |
+
+### 3.3 Campaign arc
+
+Five acts. The pacing is driven by player progress and alien escalation, not by a fixed calendar.
+
+1. **First Contact:** denial, scattered incidents, aliens we can't identify. Weapons are conventional.
+2. **Open War:** terror attacks on cities, nations wavering, the first captures and autopsies.
+3. **The Bloom:** nests appear and infestation spreads. Infiltrators are discovered. **Mid-campaign revelation** (see below).
+4. **Counteroffensive:** captured technology pays off, and the player raids nests and alien bases.
+5. **The Source:** an assault on the seeding vessel or controlling node. It is a point of no return, with a sacrifice.
+
+**Candidate revelations** (decision needed, see §13):
+- (a) A powerful contractor that funds the Directorate has been trading with the Concord for technology.
+- (b) The ruling caste are themselves refugees fleeing something worse.
+- (c) The aliens have been here for millennia, and buried seed-machines are now waking up.
+
+**Recommendation:** (a) as the main twist, with (c) as late-game texture.
+
+### 3.4 Tone
+
+- *Aliens*-style grunt banter and bravado that cracks under pressure.
+- *Starship Troopers*-style propaganda newsreels between months, as dark irony, built cheaply from text and stills.
+- Body horror used sparingly and with meaning, not as gore for its own sake.
+
+---
+
+## 4. Game structure
+
+There are two layers, as in the original:
+
+- **Command (strategic):** a real-time globe you can pause, plus your bases.
+- **Field (tactical):** turn-based combat on a destructible map.
+
+Everything that happens in the Field feeds Command. Score, funding, injuries, loot, captures, trauma and nation morale all flow from mission results.
+
+```
+Command (globe, real-time + pause)
+ ├─ Detect → Intercept → Crash site / Landing / Terror / Nest / Base defense
+ ├─ Research ⇄ Engineering (manufacture) ⇄ Economy (funding, sales, upkeep)
+ ├─ Roster (recruit, train, heal, rest, bond, memorial)
+ └─ Monthly Council Review (funding changes, defections, newsreel)
+            │ mission launch          ▲ mission results
+            ▼                         │
+Field (turn-based tactical)  ──────────┘
+```
+
+---
+
+## 5. Field: tactical combat
+
+### 5.1 Action system: "Action Pips" (a hybrid)
+
+**Problem:**
+- Time Units are deep but opaque.
+- Two actions per turn is readable but flat. It loses snap versus aimed shots, kneeling, saved reaction time, and cheap actions like opening doors.
+
+**Proposal:** each soldier gets **4 Action Pips (AP)** per turn, shown as pips. Each movement band is drawn as a ring on the ground.
+
+| Action | AP |
+|---|---|
+| Move (one band of about 4 tiles; rough terrain shortens the band) | 1 per band |
+| Snap shot / Aimed shot / Burst | 1 / 2 / 2 |
+| Throw or launch a grenade, use an item, reload | 1 |
+| Kneel or stand, open a door, swap a hand item, pick up | free (1 per turn) |
+| Overwatch | Reserve 1–2 AP. Each reserved pip pays for one reaction snap shot |
+| Hunker / brace | 2 |
+
+**Why this design:**
+- It keeps the original's texture: snap versus aimed shots, and banking time for reaction fire.
+- It has the readability of a small integer budget with visible rings.
+- Firing does **not** end the turn automatically. The 4-pip budget limits shoot-and-scoot naturally.
+
+This is a key decision and goes to playtest early. The fallback is two Firaxis-style actions plus free micro-actions.
+
+### 5.2 Cover, sight and fog of war
+
+- **Cover:**
+  - Half and full cover are shown with shields on each tile, as in Firaxis XCOM.
+  - **Cover is physical.** It is a property of tile parts with hit points, so destroying a wall removes the cover it gave.
+- **Flanking and elevation:**
+  - Flanking removes the target's cover.
+  - High ground adds aim. Falling from a height deals damage.
+- **Vision:**
+  - Daylight vision is about 20 tiles. At night, vision is limited to light sources: flashlights (cones), flares, fires and muzzle flashes.
+  - Some aliens see in the dark, which forces researched countermeasures (night-vision optics, thermal sensors).
+- **Fog of war** has three states: unexplored, remembered, visible.
+- **Motion tracker** (signature mechanic):
+  - Every squad carries a tracker that shows **movement blips** beyond sight, at a limited range.
+  - Blips show motion, not identity. A blip could be a civilian, an alien, or a door swinging in the wind.
+  - The audio ping speeds up as the nearest blip gets closer.
+  - Upgrades: thermal (sees stationary living targets) and seismic (sees burrowers).
+  - Some aliens are invisible to particular sensor types.
+
+### 5.3 Enemy awareness (instead of Firaxis "pods")
+
+The aliens are simulated, not scripted to wait. Each alien moves through awareness states:
+
+- **Unaware:** patrolling or performing its mission task.
+- **Suspicious:** heard noise, saw a light or a body. It investigates.
+- **Hunting:** knows roughly where you are. It coordinates and flanks.
+- **Engaged:** in combat.
+
+Rules:
+- **There is no free "scamper" move** when an alien is revealed.
+- **Noise is a resource.** Each weapon has a noise radius. Suppressed weapons, melee and stun are quiet. Explosives are loud and bring aliens toward you (borrowed from the Lost in *War of the Chosen* and from *A Quiet Place*).
+- **The squad starts concealed** on most missions (from XCOM 2). The detection radius is shown in red, and you choose when to spring the ambush.
+
+### 5.4 To-hit and damage
+
+- **Shown odds are the real odds.** Hover a shot to see the modifier breakdown: skill, weapon, range, cover, elevation, wounds, stance, visibility.
+- **Damage:**
+  - Damage is rolled within a range, so outcomes are graded rather than all-or-nothing.
+  - **Grazes** do partial damage on near-misses.
+  - **Armor** reduces damage, and some weapons shred it.
+- **Missed shots are physical projectiles.** They continue along their path and can hit terrain, civilians, explosive barrels or squadmates. Friendly-fire risk is shown in the shot preview.
+- **Optional "Steady Hands" setting** (named and disclosed, never hidden): after consecutive misses, the soldier's next shot gets a visible bonus that is displayed as part of the odds.
+
+### 5.5 Destruction and environment
+
+- **Map model:** a voxel-lite tile model like the original's. Each tile has up to 4 parts: floor, west wall, north wall, object. Each part has armor, hit points, flammability and a "destroyed variant".
+- **Explosions and collapse:**
+  - Explosions apply blast falloff to units and terrain.
+  - When supports are destroyed, structures **collapse**. Floors with nothing beneath them fall, carrying units and debris with them.
+- **Hazards:**
+  - **Fire** spreads through flammable parts. **Smoke** blocks sight.
+  - **Acid** comes from certain alien blood and attacks. It eats through armor, floors and cover over several turns.
+  - **Alien growth (Bloom):** creep terrain that blocks movement, hides burrowers and slowly spreads.
+- **Breaching:** shaped charges, breaching rounds and heavy weapons let you make your own doorways.
+
+### 5.6 Procedural maps
+
+- **Generation method:** parcels are authored by hand, and the layout is procedural ("plot and parcel", as the original and XCOM 2 both do).
+  - **Biome:** pick a biome tileset, such as farmland, suburb, dense urban, arctic station, jungle, desert, industrial port, research facility, alien nest, or alien-converted terrain.
+  - **Mission set pieces:** place the mission's set pieces, such as a crashed craft (with damage variants), a landing zone, a hive core or a terror epicenter.
+  - **Fill and connect:** fill the remaining space with parcels and connect them with roads and paths.
+  - **Lighting:** apply time of day, weather and lighting from the Command layer's real globe position.
+- **Multi-level maps:** 3–4 floors on most maps, with rooftops, basements and multi-deck alien craft.
+- **Base defense maps** are generated from **your actual base layout** (from the original).
+- **Crash sites** depend on how the craft came down. A heavily damaged UFO means fewer surviving aliens and a broken hull, but also less salvage, so interception choices feed into the tactical map.
+
+### 5.7 Deployment, extraction and pressure
+
+- **The dropship is a lifeline and a character.** It has a named pilot, upgrades, a ramp choke point at the start and an extraction zone.
+  - Late in the campaign, an alternative insertion opens up: **orbital drop pods**. Pods are fast and land the squad scattered.
+- **Evac is available at any point.** Partial success is a real outcome.
+- **Soft pressure instead of hard turn limits.** Each mission picks one or two of these:
+  - Alien reinforcements that escalate over time.
+  - Civilians being cocooned or converted as the turns pass.
+  - Infestation spreading.
+  - The dropship's fuel or air cover running out.
+  - Salvage that a crashed craft's self-destruct will destroy.
+- **A hard timer only when the fiction demands one,** such as a reactor overloading. The option to disable hard timers is always available.
+- **No last-alien hunts.** Once the objective is complete, surviving aliens either flee or become *tracked* on the tracker. The player can choose to extract immediately or hunt for bonus salvage.
+
+---
+
+## 6. Soldiers
+
+### 6.1 Identity
+
+- **Profile:** name, callsign, nationality, voice set, appearance and a **personality trait** (for example: Joker, Stoic, Zealot, Veteran, Greenhorn, Cynic). The trait drives procedural barks and how bonds form.
+- **Character pool:** import friends and save squads to share.
+- **Memorial wall:** cause of death, kills, missions, and the squadmates who were present. Optional epitaphs.
+- **Service record and decorations:** medals for specific deeds.
+
+### 6.2 Growth: a hybrid of the original and the remakes
+
+- **Stats grow with use,** as in the original. Hitting shots improves Aim. Taking reaction shots improves Reactions. Surviving panic checks improves Resolve.
+- **Ranks unlock class abilities** as in Firaxis: one choice from two per rank, with cross-class options through training.
+- **Stats:**
+  - Health, Aim, Reactions, Mobility, Strength (carrying capacity), Throwing.
+  - **Resolve** (bravery and morale resistance).
+  - **Psi Potential** (hidden until tested).
+
+### 6.3 Classes (placeholder names)
+
+| Class | Role | Signature tools and abilities |
+|---|---|---|
+| **Rifleman** | Line infantry, flexible | Burst fire, suppression, field promotion |
+| **Breacher** | Close-quarters assault | Shotgun, breaching charges, door-kick, run-and-gun |
+| **Gunner** | Heavy weapons | Machine gun, rockets, shred armor, area denial |
+| **Marksman** | Overwatch at long range | Rifle that can use a squadmate's sight line, called shots at limbs and weak points |
+| **Corpsman** | Medic and morale | Stabilize, triage, combat stims, calm (reduces panic) |
+| **Technician** | Gear specialist | **Sentry guns** (with ammo counters), drones, hacking, tracker upgrades |
+| **Psi Operative** (late) | Psionic | Unlocked by research. Tested soldiers can transfer into it |
+
+Body augmentation (a powered-armor frame, gene therapy, cybernetics) comes from research and is an **irreversible** choice that changes the soldier.
+
+### 6.4 Fatigue, wounds, morale and trauma
+
+- **Wounds:**
+  - Damage can cause a **bleeding wound**, which costs HP every turn until it is treated.
+  - **Critical wounds** cause lasting injuries until surgery: a limp, tremor or lost eye, each with a stat penalty.
+  - Recovery time scales with severity.
+- **Fatigue:** every mission adds fatigue. Tired soldiers have reduced Resolve, and **exhausted** soldiers cannot deploy. This forces you to rotate a larger roster.
+- **Morale during a mission:**
+  - **Morale drops** when squadmates die, when the soldier is hit, when an ally is mind-controlled or converted, and when horrors are seen for the first time.
+  - **Morale recovers** with kills, an officer present, a bonded squadmate nearby, and a Corpsman's Calm.
+  - **At zero morale** the soldier panics: freezes, flees, or fires blindly (Berserk).
+- **Trauma after a mission** (from *War of the Chosen*, deepened):
+  - A soldier who panicked or watched a bonded partner die may gain a **trauma trait**, for example *Phobia: [specific alien]*, *Shellshock*, *Survivor's Guilt*, *Hypervigilant* or *Insomnia*.
+  - Traits are treated with therapy time in the Infirmary.
+  - **Some veterans earn positive scars** instead: *Hardened*, *Vengeful*, *Steady*.
+
+### 6.5 Bonds
+
+- Soldiers who serve together build rapport. Compatible personalities bond faster.
+- **Bond benefits:** shared reaction fire, bonus aim and morale when adjacent, and a "Stand With Me" action that cleanses panic.
+- **Losing a bonded partner** is a major trauma event.
+- Rivalries are possible as well (stretch goal).
+
+---
+
+## 7. Aliens (placeholder roster)
+
+Each species is designed from its ecology: role in the hive, reproduction, and how it hunts. The original game's roster structure informs this list. No original names or designs are reused.
+
+| Unit | Role | Signature mechanics | Moral-distress hook |
+|---|---|---|---|
+| **Whisperers** | Small psionic scouts and controllers | Fragile, sees through each other's eyes. Leader ranks use **panic** and **mind control** | Your own soldier turns their gun on the squad |
+| **Drifters** | Hovering skirmishers | Fly, take high ground, weak armor | — |
+| **Bulwarks** | Heavy shock troops | High HP, plated armor, charge attacks | — |
+| **Veneers** | Human-passing infiltrators | Hide among civilians and within human proxy forces. Detected by scanners | Any civilian might be one, so who do you shoot? |
+| **Brood** (lifecycle) | The infestation line | **Seeder** latches on and implants. **Implanted** victims incubate over days. A **Drone** hatches, and nests are tended by a **Matron** | A soldier comes home implanted (see below) |
+| **Husks** | Converted humans | Slow, numerous. Kills on Husks refund pips (a headshot rule borrowed from the Lost) | They were civilians. Some can still be saved with a researched cure |
+| **Shrouds** | Cloaked stalkers | Thermal vision, invisible to optical sight, drag soldiers away | Soldiers go missing mid-mission. Can you get them back in time? |
+| **Discs / Striders** | Engineered war machines | Hover disc that explodes when destroyed, heavy walker. Vulnerable to EMP | — |
+| **Hierarchs** | The ruling caste | Strong psionics, rarely on the field. Capturing one is a major goal | — |
+
+**Implantation (the signature moral-distress mechanic):**
+- A soldier hit by a Seeder becomes **Implanted**. The player sees an incubation countdown measured in days.
+- **Extraction options:**
+  - Evacuate in time and spend expensive surgery at a Medical Bay. The soldier is out for weeks and may come back with trauma.
+  - If no surgery is available, choose to quarantine the soldier or take a mercy option.
+- **Leaving an implanted soldier behind** produces a Drone that later appears in an infested region.
+
+Other mechanics that echo the Chryssalid cascade: **cocooned civilians** on maps can be cut free during the mission. Wait too long and they become Husks.
+
+**The source is always killable:**
+- Mind control ends when the controller dies.
+- Conversion stops when the nest's Matron dies.
+- This keeps distress fair (a lesson from the Firaxis games).
+
+---
+
+## 8. Command: strategic layer
+
+### 8.1 Globe and time
+
+- **Globe:** a 3D globe running in real time with pause and several speeds. A day/night line moves across it, and that line sets the lighting for each mission.
+- **Regions:** about 12 member nations or blocs, each with **Confidence** (0–100) and a funding contribution.
+- **Infested zones:** spread visibly across the globe, recolored by the Bloom (a nod to the red weed in *War of the Worlds*).
+- **Coverage overlays:** radar and sensor coverage are shown on the globe, with a preview before you build.
+
+### 8.2 Detection and interception
+
+- **Detection:**
+  - Sensor networks are ground radar and later orbital sensors, plus a late upgrade that decodes alien signals (like the original's Hyper-Wave).
+  - **Better sensors reveal more information, not only more range:** craft type, crew species, mission type, destination.
+- **Interceptors:** stationed at bases, with fuel range, damage, repair time and weapon hardpoints.
+- **Air combat (redesigned for meaningful choices):**
+  - A short real-time-with-pause engagement, usually under 60 seconds.
+  - **Range bands:** close, medium and long. Each weapon has an effective band.
+  - **Commands:** close in, hold range, break off, or use a consumable (countermeasure, afterburner, target lock).
+  - **Wingmen:** two or three interceptors can engage together.
+  - **Damage choice:** downing a UFO gently means more salvage and more survivors on the crash site. Shooting hard means fewer aliens and less loot.
+  - **Auto-resolve**, with predicted odds, for any engagement.
+- **Interceptor progression:** better craft come from reverse-engineering alien propulsion and hull alloys, over 3–4 craft tiers.
+
+### 8.3 Bases
+
+- **Layout:** a top-down grid of about 6×6 per base, from the original. It offers more freedom than the Firaxis ant farm and provides the layout for base-defense maps.
+- **Adjacency bonuses** (from Firaxis): labs next to labs, workshops next to workshops, and generators powering their neighbors.
+- **Power** is a constraint.
+- **Multiple bases:** build more bases for coverage and specialization. More bases means more upkeep and more targets for alien retaliation.
+- **Facilities** (placeholders): Hangar, Barracks, Laboratory, Workshop, Medical Bay (healing, surgery, therapy), Containment (live captures), Sensor Array, Generator, Training Range, Psi Lab, Defense Battery, and later shields.
+- **Base defense:** a full tactical mission fought on your base.
+  - Defense batteries weaken the attackers before they land.
+  - Sentry guns, barricades and a last stand at the hangar (borrowed from *Aliens*).
+  - Losing the base loses the craft and staff stationed there.
+
+### 8.4 Research and engineering
+
+- **Staff:** scientists and engineers, with Labs and Workshops limiting capacity.
+- **Tree shape:** conventional weapons, then **laser**-class, then **plasma**-class, then late exotic weapons. Armor goes from ballistic vests to composite plate, powered frames and late-game flight or cloaking suits. Medical research covers trauma kits, surgery, implant extraction, Husk reversal, stims and therapy. Vehicles: drones, then tracked robots, then mech frames as a stretch goal.
+- **Hard gates:**
+  - Recovered artifacts are required for breakthroughs, so you need to capture weapons and power sources.
+  - **Live captures are required for story progression** (from the original). Specific ranks unlock decoders, nest locations and the endgame.
+  - This makes stun weapons and capture tactics central.
+- **Interface cost** (from *District 9*): some alien tech requires genetically tuned operators or carries risks such as instability, contamination or psionic exposure. Using it should feel like a bargain.
+- **Engineering:** individual items are manufactured (from the original), but with persistent loadouts and auto-restock so there is no busywork. Gear upgrades from research can automatically re-fit equipped weapons, the Firaxis approach.
+- **Salvage economy:** alien materials can be sold. To stop the original's manufacture-to-sell exploit, **market prices drop as you sell more** of any item and recover over time.
+
+### 8.5 Funding and Council Review
+
+- **Monthly Council Review:** funding from each nation changes based on regional performance. The formula is shown to the player openly (adapted from the original):
+  - Missions answered or ignored in that region.
+  - Civilian and soldier losses.
+  - UFOs downed.
+  - Infestation level.
+- **Confidence and defection:**
+  - **Low Confidence** cuts funding.
+  - At **zero**, a nation may **defect**: it signs an accord with the aliens and becomes hostile, with infiltrator activity and proxy missions. Defected nations can be **won back** by clearing their nests and exposing the accord (a comeback path).
+- **The choose-one-of-three dilemma** (from Firaxis): simultaneous incidents force you to pick a single site to answer, so other regions lose Confidence.
+- **Propaganda newsreel:** a short in-world broadcast that spins the month's events.
+- **Loss conditions:**
+  - Too many nations defect.
+  - Global Confidence collapses for 2 consecutive reviews.
+  - All bases are lost.
+  - The Bloom reaches the conversion threshold.
+
+### 8.6 Alien escalation: one visible clock
+
+- **The Bloom meter.** Instead of several overlapping clocks (a lesson from Firaxis's own criticism of its games), there is **one** global meter: how close Earth is to conversion.
+- **What pushes it up:** nests spreading, successful harvests, defected nations.
+- **What pushes it down:** destroying nests and alien bases, and story missions.
+- **Escalation scales with the player** as well as the calendar. It reacts to the player's tech level and roster strength, which protects against both late-game trivialization and early death spirals.
+- **Alien countermoves:** at intervals, the Concord takes a named strategic action shown on the globe, similar to Dark Events but announced when your intel is good enough. Examples:
+  - Retaliation against a base.
+  - Infiltrating a nation.
+  - New bioforms deployed.
+  - A sensor blackout.
+
+---
+
+## 9. Aesthetic direction
+
+- **Visual style:** stylized low-poly 3D in a "used-future industrial" look.
+  - Chunky silhouettes, hazard stripes, stencils, decals.
+  - Strong, simple materials. Lighting carries the mood.
+- **Palette:**
+  - Human side: olive drab, gunmetal, sodium orange, warning yellow.
+  - Alien side: wet black, bioluminescent cyan and violet, iridescence.
+  - The two sides never share a color, so the player can read the battlefield instantly.
+- **Creatures:** silhouette first (an *Attack the Block* lesson). Animation, glow and sound carry the horror, not polygon count.
+- **Diegetic UI:**
+  - Green-phosphor CRT, scanlines and blocky vector graphics, laid out like a tactical console.
+  - A **motion-tracker widget** and a **biomonitor strip** for each soldier, with heart-rate traces that spike under stress.
+  - A helmet-cam view during shots.
+  - The Command layer looks like a war-room console.
+- **Camera:** isometric-ish, rotating in 90° steps, with free zoom. Short action cams can be turned off.
+- **Audio:**
+  - Mechanical rifle chatter and the **accelerating tracker ping**, the signature sound.
+  - Radio-filtered barks: compressed, squelched, and cheap to localize.
+  - Alien clicks, infrasound and mimicked human voices.
+- **Music:**
+  - Low drones and percussion on the tactical layer, snare for briefings, synth on the strategic layer.
+  - Silence used on purpose.
+
+---
+
+## 10. Technical direction
+
+### 10.1 Target hardware and budgets
+
+- **Reference machine:** Apple M3 MacBook Air or Pro, 8 GB unified memory, integrated GPU, Retina display. It must run very smoothly here.
+
+| Metric | Budget |
+|---|---|
+| Frame rate (tactical, 1080p-equivalent render scale) | 60 fps sustained; never below 45 in the heaviest explosion or fire turn |
+| Memory | ≤ 2 GB resident |
+| Install size | ≤ 3 GB |
+| Load times | Mission load ≤ 5 s; save/load ≤ 2 s |
+| AI turn duration | ≤ 3 s of thinking per alien turn, with an option to skip alien moves you can't see |
+
+- **Platforms:** macOS (Apple Silicon) first, then Windows and Linux. Steam Deck as a stretch goal.
+
+### 10.2 Engine recommendation
+
+**Recommended: Godot 4.**
+
+- **Why:**
+  - Free and MIT-licensed, with no runtime fees.
+  - Lightweight editor and runtime, and runs well on an 8 GB M3.
+  - Good 2.5D and 3D support for low-poly art.
+  - Exports to Mac, Windows and Linux.
+  - Data-driven resources make modding feasible.
+- **Alternatives considered:**
+  - *Unity*: mature, but the licensing history and editor weight count against it.
+  - *Bevy* (Rust): fast and ECS-native, but an immature editor slows down content work.
+  - *Custom C++/SDL2*: maximum control, but a big effort just to build the engine.
+
+### 10.3 Architecture: subsystems and their contracts
+
+The tactical simulation is **deterministic and separate from presentation**. That enables replays, rewind, testing and fast AI turns.
+
+| Subsystem | Reads | Writes | Does NOT touch |
+|---|---|---|---|
+| **Campaign Sim** (Command) | Campaign state, data tables, mission results | Campaign state (time, funds, nations, Bloom, research, roster) | Tactical map state; rendering |
+| **Mission Generator** | Mission request (type, biome, time of day, crash damage, base layout), parcel library | A self-contained mission definition (map seed, parcels, spawns, objectives) | Campaign state (it receives a request; it never mutates the campaign) |
+| **Tactical Sim** | Mission definition, squad snapshot | Tactical state; event log; a mission-result record when the mission ends | Campaign state; rendering; input devices |
+| **Tactical AI** | A *perception-filtered* view of tactical state (what each alien has seen or heard) | Action commands submitted to the Tactical Sim | Ground-truth state it shouldn't know (no cheating); rendering |
+| **Presentation** (rendering, audio, UI) | Tactical or Campaign state (read-only) and the event stream | Player intents (commands) only | Game state directly; it never mutates the sim |
+| **Persistence** | Campaign and tactical state | Save files (versioned, human-readable data) | Gameplay logic |
+| **Data/Mod Layer** | Data files (units, weapons, research, parcels) | Loaded, validated definitions | Runtime state |
+
+- **Determinism:** the tactical sim uses a seeded RNG stored in the save, plus a command log. Rewind replays the log up to N−1. Rewinding cannot be used to re-roll an outcome unless an explicit option allows it.
+- **Data-driven content:** all units, weapons, research, facilities and parcels are defined in data files from day one. That supports balancing, modding and translation.
+
+---
+
+## 11. Development phases (by scope, not dates)
+
+1. **Tactical prototype:** gray-box map, one biome, 4 soldiers against 2 alien types. Covers Action Pips, cover, line of sight and fog of war, overwatch, destruction and fire, motion tracker, alert-state AI. **Exit criterion:** the core loop is fun with placeholder art.
+2. **Tactical vertical slice:** procedural parcel generation (2 biomes), 4 classes, morale and panic, wounds, crash-site mission, concealment, evac. First art-style and audio pass.
+3. **Command layer:** globe, detection, interception, one base, research and engineering, monthly review, mission results feeding back into the campaign.
+4. **Soldier life:** fatigue, trauma, bonds, memorial wall, barks, character pool.
+5. **Content and escalation:** full alien roster and lifecycle, Bloom spread, nests, terror and base defense, defection, the story spine and acts.
+6. **Polish and accessibility pass:** full accessibility settings, balance, performance against the M3 budget, localization prep, modding documentation.
+
+---
+
+## 12. Feature inheritance summary
+
+| Feature | From the 1994 original | From Firaxis XCOM / XCOM 2 | New or changed in *Planetary Defense* |
+|---|---|---|---|
+| Actions | Time Units (deep) | Two actions (readable) | 4 Action Pips with rings |
+| Shot odds | Visible, harsh | Visible but secretly fudged | Real odds, optional disclosed luck smoothing |
+| Missed shots | Physical projectiles | Abstract | Physical projectiles, previewed |
+| Destruction | Full tile destruction | Cover destruction | Tile parts with collapse, acid and alien growth |
+| Maps | Procedural blocks | Plot and parcel | Parcels and set pieces, lighting from the globe |
+| Enemy reveal | Simulated AI | Pods with a free scamper move | Alert-state AI, noise, concealment |
+| Time pressure | None | Hard timers | Soft pressure; hard timers only when the story calls for it, and they can be turned off |
+| Last alien | Tedious hunt | n/a | Aliens flee or appear on the tracker after the objective |
+| Soldier growth | Stats grow with use | Class skill trees | Both |
+| Soldier psychology | Morale and panic | Will, traits, bonds, fatigue | All of these, plus positive scars |
+| Strategic map | Globe, 16 nations, score | Council panic, doom clock | Globe, Confidence and defection, a single Bloom clock |
+| Air combat | Stance duel | Minigame (stat check) | Range bands, wingmen, damage-versus-salvage choice, auto-resolve |
+| Base | Grid with defense map | Ant farm with adjacency | Grid with adjacency and power, defense map |
+| Economy | Selling exploit | No item manufacturing | Manufacturing, auto-restock, prices that saturate |
+| Captures | Required for story | Interrogation | Required for story, plus interface costs |
+
+---
+
+## 13. Open questions for review
+
+1. **Action system:** 4 Action Pips (recommended) or a pure two-action system? This is the biggest feel decision.
+2. **Squad size:** start at 4 and grow to 8 (recommended), up to 10 or more like the original, or a fixed 6?
+3. **Campaign start:** start with a single base, with a choice of starting region and its bonus (recommended)? Or begin after the aliens have already won, XCOM 2 style?
+4. **Mid-campaign revelation:** (a) contractor betrayal, (b) refugee aliens, or (c) ancient buried seed-machines?
+5. **Tone:** how dark should it go? Body horror is meaningful but restrained (recommended), versus a stronger horror lean.
+6. **Psionics:** keep the original's psionic arc, or reframe psionics as technology through Hierarch implants?
+7. **Ground vehicles and mechs:** in for launch, or a stretch goal?
+8. **Air combat depth:** the proposed range-band minigame, or a simpler command-and-auto-resolve?
+9. **Engine:** Godot 4 (recommended), or something else you prefer working in?
+10. **Name and identity:** the final title, the force's name, insignia and slang. Run a trademark check before any public release.
+11. **Repository licensing:** the repo is public, but no license has been chosen yet. Options: all rights reserved (the current default), CC BY-NC for documents, or an open-source license for code.
