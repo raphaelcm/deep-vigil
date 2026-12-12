@@ -1,6 +1,6 @@
 # Planetary Defense: High-Level Game Spec
 
-> **Status:** Draft v0.3, for review and iteration. Decisions so far are in §14.
+> **Status:** Draft v0.4, for review and iteration. Decisions so far are in §14.
 > **Working title:** *Planetary Defense*. Every name in this document (organization, aliens, craft, technology) is a placeholder.
 > **Research behind this spec:**
 > - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
@@ -180,6 +180,34 @@ Command (globe, real-time + pause)
             ▼                         │
 Field (turn-based tactical)  ──────────┘
 ```
+
+### 4.1 Campaign opening (decided)
+
+**1. Playable prologue: "First Response."**
+- **Setup:** you command a squad of 4 regular-army soldiers sent to secure a "meteor" landing site at night. The mission is unwinnable, and that is the point.
+- **What it teaches:** movement, Action Pips, cover, overwatch and the motion tracker. Each lesson is placed in the mission where it is needed, not in a separate tutorial.
+- **What happens:** a Brood Drone moves faster than anything the soldiers have ever seen, and the tracker count keeps climbing. Extraction is the only objective that matters.
+- **Afterward:** survivors (usually 1–2, sometimes none) carry over as PDC's first soldiers, with a "First Response" decoration and an early trauma trait. The player's first emotional bond is formed by the game itself.
+
+**2. Founding PDC.** The player names the commander and chooses the **region for the first base**. Each region shapes early coverage (who you can reach fast) and grants a bonus. All bonuses below are placeholders to tune:
+
+| Region | Bonus |
+|---|---|
+| North America | +funding from the start |
+| Europe | Faster engineering |
+| East Asia | Faster research |
+| South Asia | Larger recruit pool; recruit quality rises sooner |
+| Latin America | Faster fatigue and wound recovery |
+| Africa | Cheaper base construction |
+| Oceania | Wider sensor coverage |
+| Russia / Central Asia | Interceptors with longer range and faster repair |
+
+**3. Starting assets** (to be tuned):
+- 1 base with an Access Lift, Barracks, Laboratory, Workshop, Hangar and a small Sensor Array.
+- 1 dropship and 2 interceptors.
+- About 8 recruits plus the prologue survivors.
+- A small staff of scientists and engineers.
+- Conventional weapons and armor.
 
 ---
 
@@ -399,7 +427,24 @@ Humans have no natural psionic powers. Psionics is **alien technology**: tissue 
   - Traits are treated with therapy time in the Infirmary.
   - **Some veterans earn positive scars** instead: *Hardened*, *Vengeful*, *Steady*.
 
-### 6.5 Bonds
+### 6.5 Squad size and roster (decided)
+
+**Squad size on a mission grows from 4 to 8:**
+- **4 at the start.** Easy to learn, and every soldier matters.
+- **6** after the first dropship cabin upgrade (Engineering).
+- **8** after the second upgrade, which needs alien-derived materials.
+- Drones and robots take squad slots, so bringing them is a real trade-off.
+- Mission generation scales the number of aliens and the map's size to the squad size you deploy.
+
+**The roster (soldiers on the books) aims for about 15–30:**
+- **Capacity:** each Barracks module holds about 10 soldiers.
+- **Why that size:**
+  - Big enough that fatigue, wounds, trauma and implant recovery force you to rotate soldiers.
+  - Small enough that you know most of your soldiers by name.
+- **Recruiting:** soldiers come from a monthly recruit pool. Pool size and recruit quality improve with the Confidence of the regions that supply them.
+- **Infiltration risk:** once Veneers appear, a recruit might be an infiltrator (§7). Recruiting fast and recruiting safely pull against each other.
+
+### 6.6 Bonds
 
 - Soldiers who serve together build rapport. Compatible personalities bond faster.
 - **Bond benefits:** shared reaction fire, bonus aim and morale when adjacent, and a "Stand With Me" action that cleanses panic.
@@ -668,8 +713,8 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 ## 13. Open questions for review
 
 1. ~~**Action system**~~: decided, 4 Action Pips (see §14).
-2. **Squad size:** start at 4 and grow to 8 (recommended), up to 10 or more like the original, or a fixed 6?
-3. **Campaign start:** start with a single base, with a choice of starting region and its bonus (recommended)? Or begin after the aliens have already won, XCOM 2 style?
+2. ~~**Squad size**~~: decided, 4 growing to 8, with a roster of about 15–30 (see §6.5).
+3. ~~**Campaign start**~~: decided, a playable prologue, then a single base in a region you choose (see §4.1).
 4. ~~**Mid-campaign revelation**~~: decided, human betrayal by Meridian (see §3.5).
 5. ~~**Tone**~~: decided, a full horror lean (see §3.4).
 6. ~~**Psionics**~~: decided, alien implants (see §6.3.1).
@@ -698,3 +743,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D9 | **Full horror lean**, with systemic horror, humor as relief, and a reduced-gore option that changes presentation only (§3.4) | 2026-12-11 | Expect an M / PEGI 18 rating |
 | D10 | **Psionics through alien implants**, with rejection, detection and bleed-through risks; no Psi Lab (§6.3.1) | 2026-12-11 | |
 | D11 | **Endgame:** a multi-stage descent into a seed-vessel beneath the Antarctic ice (§3.6) | 2026-12-11 | |
+| D12 | **Squad size** starts at 4 and grows to 6 and then 8 through dropship upgrades; drones and robots take slots (§6.5) | 2026-12-11 | |
+| D13 | **Roster** of about 15–30, capped by Barracks capacity; recruit pool scales with regional Confidence (§6.5) | 2026-12-11 | |
+| D14 | **Campaign start:** a single base in a region the player chooses, each region with a bonus (§4.1) | 2026-12-11 | |
+| D15 | **Playable prologue** ("First Response"); its survivors become PDC's first veterans (§4.1) | 2026-12-11 | |
