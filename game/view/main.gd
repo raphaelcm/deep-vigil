@@ -10,6 +10,7 @@ const TacMap = preload("res://sim/tac_map.gd")
 const Los = preload("res://sim/los.gd")
 const Pathing = preload("res://sim/pathing.gd")
 const CoverCalc = preload("res://sim/cover.gd")
+const Sound = preload("res://view/sound.gd")
 
 const C_FLOOR := Color(0.30, 0.31, 0.27)
 const C_FLOOR_ALT := Color(0.33, 0.34, 0.29)
@@ -54,6 +55,13 @@ var target_marks := {}       # alien id -> MeshInstance3D ring under the alien
 const EDGE_PAN_PX := 14.0
 const TRACKPAD_PAN_SPEED := 0.0035  # world units per gesture unit, scaled by zoom
 var _last_focused = null
+var sfx  # Sound node: synthesized effects played at world positions
+var hidden_layer: CanvasLayer  # "HIDDEN MOVEMENT" dread screen over the alien turn
+var hidden_label: Label
+var hidden_since := -1.0  # time the dread screen went up, or -1 when it is down
+var alien_phase := false
+const HIDDEN_MIN_SEC := 0.8  # keep the dread screen up at least this long, so it never flickers
+const HIDDEN_STEP_SEC := 0.11  # pace of unseen footsteps
 
 
 func focus_on(t: Vector2i, instant := false) -> void:
@@ -93,6 +101,12 @@ func _ready() -> void:
 	_build_hud()
 	fx_root = Node3D.new()
 	add_child(fx_root)
+	sfx = Sound.new()
+	add_child(sfx)
+	var ear := AudioListener3D.new()
+	ear.position = Vector3(0, 4, 0)
+	cam_pivot.add_child(ear)
+	ear.make_current()
 	_select_next()
 	if selected != null:
 		focus_on(selected.pos, true)
@@ -328,6 +342,23 @@ func _build_hud() -> void:
 	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
 	hud_banner = _hud_label(layer, Vector2(560, 380), 40)
 	hud_banner.add_theme_color_override("font_color", C_WARN)
+	# Dread screen: covers the board while aliens act unseen. Black for now; art goes in the ColorRect.
+	hidden_layer = CanvasLayer.new()
+	hidden_layer.layer = 10
+	hidden_layer.visible = false
+	add_child(hidden_layer)
+	var dread := ColorRect.new()
+	dread.color = Color(0, 0, 0)
+	dread.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hidden_layer.add_child(dread)
+	hidden_label = Label.new()
+	hidden_label.text = "HIDDEN MOVEMENT"
+	hidden_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hidden_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hidden_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hidden_label.add_theme_font_size_override("font_size", 44)
+	hidden_label.add_theme_color_override("font_color", C_TARGET)
+	hidden_layer.add_child(hidden_label)
 
 
 func _hud_label(layer: CanvasLayer, pos: Vector2, size: int) -> Label:
@@ -603,6 +634,8 @@ func _log(s: String) -> void:
 # ---------------------------------------------------------------- input
 
 func _process(delta: float) -> void:
+	if hidden_since >= 0.0:
+		hidden_label.modulate.a = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 1000.0 * 3.0)
 	var pan := Vector3.ZERO
 	if Input.is_key_pressed(KEY_W):
 		pan.z -= 1
@@ -823,23 +856,127 @@ func _shown(id: int) -> bool:
 	return u.side == Unit.Side.VIGIL or battle.vigil_visible.has(u.pos)
 
 
+## Whether the player gets to watch this event. Hidden events play under the dread screen;
+## null means the event doesn't decide either way (keep whatever is showing).
+func _event_seen(e: Dictionary):
+	match e["type"]:
+		"move":
+			if battle.units[e["unit"]].side == Unit.Side.VIGIL:
+				return true
+			for t in e["path"]:
+				if battle.vigil_visible.has(t):
+					return true
+			return false
+		"spotted", "revealed", "check_fire", "reaction", "game_over":
+			return true
+		"shot":
+			return _shown(e["unit"]) or _shown(e["target"])
+		"grenade":
+			return battle.vigil_visible.has(e["tile"])
+		"damage", "death", "stray_hit":
+			return true if _shown(e["unit"]) else null
+	return null
+
+
+func _show_hidden() -> void:
+	if hidden_since >= 0.0:
+		return
+	hidden_since = Time.get_ticks_msec() / 1000.0
+	hidden_layer.visible = true
+	sfx.drone(true)
+
+
+func _hide_hidden() -> void:
+	if hidden_since < 0.0:
+		return
+	var shown_for: float = Time.get_ticks_msec() / 1000.0 - hidden_since
+	if shown_for < HIDDEN_MIN_SEC:
+		await get_tree().create_timer(HIDDEN_MIN_SEC - shown_for).timeout
+	hidden_since = -1.0
+	hidden_layer.visible = false
+	sfx.drone(false)
+
+
+func _step_sound(u) -> String:
+	if u.side == Unit.Side.VIGIL:
+		return "step_boot"
+	return "step_rattle" if u.kind == "rattler" else "step_skitter"
+
+
+func _voice(u, pain := false) -> void:
+	if u.side != Unit.Side.ALIEN:
+		return
+	var at := _tile_pos(u.pos) + Vector3(0, 1, 0)
+	if u.kind == "rattler":
+		sfx.play("rattler_voice", at, -3.0 if pain else 0.0, 0.12)
+	else:
+		sfx.play("whisper_pain" if pain else "whisper_voice", at, 0.0, 0.12)
+
+
+func _gun_sound(u) -> String:
+	if u.weapon.get("melee", false):
+		return "claws"
+	match u.weapon["name"]:
+		"VG-3 machine gun":
+			return "shot_lmg"
+		"VM-9 marksman rifle":
+			return "shot_marksman"
+		"bio-launcher":
+			return "shot_bio"
+	return "shot_rifle"
+
+
+func _shot_sound(e: Dictionary) -> void:
+	var u = battle.units[e["unit"]]
+	var from := _tile_pos(e["from"]) + Vector3(0, 1, 0)
+	var snd := _gun_sound(u)
+	if u.side == Unit.Side.ALIEN and sfx.rng.randf() < 0.6:
+		_voice(u)
+	sfx.play(snd, from)
+	if snd == "shot_lmg":
+		for k in 2:
+			get_tree().create_timer(0.08 * (k + 1)).timeout.connect(func(): sfx.play(snd, from))
+	var imp: Vector2 = e["impact"]
+	var at := Vector3(imp.x, 0.8, imp.y)
+	var delay := 0.12
+	if e["result"] == "miss":
+		get_tree().create_timer(delay).timeout.connect(func(): sfx.play("ricochet", at, 0.0, 0.2))
+	else:
+		get_tree().create_timer(delay).timeout.connect(func(): sfx.play("hit_flesh", at))
+
+
 func _play(events: Array) -> void:
 	for e in events:
+		if alien_phase:
+			var seen = _event_seen(e)
+			if typeof(seen) == TYPE_BOOL and seen:
+				if hidden_since >= 0.0 and e["type"] == "move":
+					# Coming out of the dark: point the camera at what the squad is about to see.
+					var vis: Array = e["path"].filter(func(t): return battle.vigil_visible.has(t))
+					focus_on(vis[0] if not vis.is_empty() else e["path"][-1], true)
+				await _hide_hidden()
+			elif typeof(seen) == TYPE_BOOL:
+				_show_hidden()
 		match e["type"]:
 			"move":
 				var node: Node3D = unit_nodes[e["unit"]]
 				var u = battle.units[e["unit"]]
-				var any_seen: bool = u.side == Unit.Side.VIGIL
-				for t in e["path"]:
-					if battle.vigil_visible.has(t):
-						any_seen = true
+				var any_seen: bool = _event_seen(e)
+				var step := _step_sound(u)
+				if u.side == Unit.Side.ALIEN and sfx.rng.randf() < (0.45 if u.kind == "rattler" else 0.3):
+					sfx.play("rattler_voice" if u.kind == "rattler" else "whisper_voice", _tile_pos(e["path"][0]) + Vector3(0, 1, 0), 0.0, 0.12)
 				if any_seen:
 					for t in e["path"]:
 						node.visible = u.side == Unit.Side.VIGIL or battle.vigil_visible.has(t)
+						sfx.play(step, _tile_pos(t))
 						var tw := create_tween()
 						tw.tween_property(node, "position", _tile_pos(t), 0.09)
 						await tw.finished
 				else:
+					# Unseen: the board stays dark, but the footsteps are still heard, from where they are.
+					for t in e["path"]:
+						sfx.play(step, _tile_pos(t))
+						await get_tree().create_timer(HIDDEN_STEP_SEC).timeout
 					node.position = _tile_pos(e["path"][-1])
 				if u.side == Unit.Side.VIGIL:
 					_refresh_fog()
@@ -848,10 +985,14 @@ func _play(events: Array) -> void:
 				if mover.side == Unit.Side.VIGIL:
 					var names: Array = e["enemies"].map(func(id): return _name_of(id))
 					_log("CONTACT! %s spots %s.%s" % [_name_of(e["unit"]), ", ".join(names), " Move halted." if e["interrupted"] else ""])
+					sfx.play_ui("contact")
+					_voice(battle.units[e["enemies"][0]])
 					await _contact(mover.pos, battle.units[e["enemies"][0]].pos)
 			"revealed":
 				var al = battle.units[e["unit"]]
 				_log("CONTACT! %s sighted, moving." % al.role)
+				sfx.play_ui("contact")
+				_voice(al)
 				await _contact(al.pos, al.pos)
 			"check_fire":
 				var names: Array = e["friendlies"].map(func(id): return _name_of(id))
@@ -860,6 +1001,7 @@ func _play(events: Array) -> void:
 			"reaction":
 				_log("REACTION FIRE: %s!" % _name_of(e["unit"]))
 			"shot":
+				_shot_sound(e)
 				var seen := _shown(e["unit"]) or _shown(e["target"])
 				if seen:
 					var label: String = e["mode"].to_upper()
@@ -868,37 +1010,59 @@ func _play(events: Array) -> void:
 				elif battle.units[e["target"]].side == Unit.Side.VIGIL:
 					_log("Something fires on %s from the dark!" % _name_of(e["target"]))
 					await _tracer(e)
+				else:
+					await get_tree().create_timer(0.35).timeout
 			"stray_hit":
 				_log("Stray round hits %s!" % _name_of(e["unit"]))
 			"damage":
+				var hurt = battle.units[e["unit"]]
 				if _shown(e["unit"]):
-					_float_text(battle.units[e["unit"]].pos, "-%d" % e["amount"], C_WARN)
+					_float_text(hurt.pos, "-%d" % e["amount"], C_WARN)
+				if hurt.hp > 0:
+					_voice(hurt, true)
 				_refresh_units()
 			"death":
-				_log("%s is down." % _name_of(e["unit"]) if battle.units[e["unit"]].side == Unit.Side.ALIEN else "%s has gone on the long watch." % _name_of(e["unit"]))
+				var dead = battle.units[e["unit"]]
+				if dead.side == Unit.Side.ALIEN:
+					sfx.play("alien_death", _tile_pos(dead.pos) + Vector3(0, 1, 0), 0.0, 0.1)
+				else:
+					sfx.play_ui("signal_lost")
+				_log("%s is down." % _name_of(e["unit"]) if dead.side == Unit.Side.ALIEN else "%s has gone on the long watch." % _name_of(e["unit"]))
 				_refresh_units()
 			"wall_hit":
 				var key := _wall_key(e["tile"], e["side"])
+				if e["destroyed"]:
+					sfx.play("crumble", _tile_pos(e["tile"]) + Vector3(0, 0.6, 0))
 				if e["destroyed"] and wall_nodes.has(key):
 					wall_nodes[key].queue_free()
 					wall_nodes.erase(key)
 					_log("Cover destroyed.")
 			"obj_hit":
+				if e["destroyed"]:
+					sfx.play("crumble", _tile_pos(e["tile"]) + Vector3(0, 0.4, 0))
 				if e["destroyed"] and obj_nodes.has(e["tile"]):
 					obj_nodes[e["tile"]].queue_free()
 					obj_nodes.erase(e["tile"])
 					_log("Cover destroyed.")
 			"grenade":
 				_log("%s throws a grenade." % _name_of(e["unit"]))
+				sfx.play("explosion", _tile_pos(e["tile"]) + Vector3(0, 0.5, 0), 0.0, 0.05)
 				await _explosion(e["tile"], e["radius"])
 			"overwatch":
 				if _shown(e["unit"]):
 					_log("%s on overwatch (%d shots)." % [_name_of(e["unit"]), e["shots"]])
 			"turn":
 				_log("— %s TURN %d —" % ["VIGIL" if e["side"] == Unit.Side.VIGIL else "ALIEN", e["turn"]])
+				alien_phase = e["side"] == Unit.Side.ALIEN
+				if alien_phase:
+					_show_hidden()
+				else:
+					await _hide_hidden()
 				_refresh_hud()
 				await get_tree().create_timer(0.25).timeout
 			"game_over":
+				await _hide_hidden()
+				alien_phase = false
 				_log("AREA SECURE." if e["winner"] == Unit.Side.VIGIL else "The squad is gone. Until the dark ends.")
 		_refresh_hud()
 
@@ -975,6 +1139,7 @@ func _maybe_screenshot() -> void:
 	var path := ""
 	var demo := false
 	var demo_ow := false
+	var demo_hidden := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
 			path = arg.substr(7)
@@ -982,10 +1147,23 @@ func _maybe_screenshot() -> void:
 			demo = true
 		if arg == "--demo-overwatch":
 			demo_ow = true
+		if arg == "--demo-hidden":
+			demo_hidden = true
 	if path == "":
 		return
 	scripted = true
 	await get_tree().create_timer(0.6).timeout
+	if demo_hidden:
+		# End the turn and capture the dread screen while unseen aliens move.
+		_do(battle.end_turn())
+		await get_tree().create_timer(0.7).timeout
+		get_viewport().get_texture().get_image().save_png(path)
+		print("screenshot saved: ", path, " hidden screen up: ", hidden_since >= 0.0)
+		while busy:
+			await get_tree().process_frame
+		print("alien turn played back; hidden screen up: ", hidden_since >= 0.0)
+		get_tree().quit()
+		return
 	if demo_ow:
 		# One soldier steps forward, the one behind goes on overwatch: shows held-fire lanes and the ⚠ warning.
 		var squad: Array = battle.living(Unit.Side.VIGIL)

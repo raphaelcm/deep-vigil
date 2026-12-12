@@ -12,6 +12,7 @@ Optional user arguments go after `--`:
 - `--seed=N` picks the map. The default is 7.
 - `--shot=/path/out.png` saves a screenshot and quits.
 - Add `--demo` to also play one move and an alien turn, then save a second screenshot (`out_2.png`).
+- Use `--demo-overwatch` instead to show overwatch held-fire lanes, or `--demo-hidden` to capture the hidden-movement screen during the alien turn.
 
 For example: `Godot --path game -- --seed=3 --shot=/tmp/dv.png --demo`
 
@@ -58,6 +59,8 @@ The simulation core has headless tests:
 - Destructible walls and objects. Frag grenades.
 - Moves halt on new contact, and you pay only for the distance walked.
 - **Fire discipline:** a soldier on overwatch holds fire if a squadmate could be hit by a miss, and keeps the pip. Deliberate shots warn ⚠ when a squadmate is in the line of fire. Select a soldier on overwatch to see red tiles where they'd hold fire. Aliens have no such discipline.
+- **Hidden movement:** when aliens act out of sight during their turn, the board goes dark under a HIDDEN MOVEMENT screen (art to come). Their footsteps, voices, gunfire and collapsing cover are still heard, positioned in stereo where they happen. The screen lifts the moment something comes into view.
+- **Sound:** every effect is synthesized at startup (`view/sound.gd`, about 80 ms). There are no audio files.
 - Overwatch: each reserved pip pays for one reaction shot, and the Reactions stat sets the penalty.
 - Two alien types with **perception-limited AI** (D3):
   - **Whisperers:** ranged attackers with shared sight.
@@ -77,6 +80,7 @@ The simulation and the presentation are strictly separated (SPEC §10.3).
 | `sim/los.gd`, `sim/pathing.gd`, `sim/cover.gd` | The map (read-only) | Nothing (pure queries) | Any state |
 | `sim/battle.gd` (the tactical sim) | Commands | Battle state; an event list per command | Rendering, input, Nodes |
 | `sim/ai.gd` | A perception-filtered view built by the battle | Commands only | The true positions of soldiers it hasn't perceived |
+| `view/sound.gd` | Sound names and world positions from the view | Its own audio players | Battle state, rendering, input |
 | `view/*` (presentation) | Battle state (read-only) and events | Commands, through the battle's public API | Battle internals (it never mutates the sim directly) |
 
 Every sim script is a plain `RefCounted` with no scene tree. That keeps it testable headless, and later usable for replays and rewind.
