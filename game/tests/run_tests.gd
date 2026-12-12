@@ -23,6 +23,7 @@ func _init() -> void:
 	test_hit_chance()
 	test_move_pips()
 	test_overwatch()
+	test_contact_stops_move()
 	test_stray_destroys_terrain()
 	test_grenade()
 	test_melee_once()
@@ -152,6 +153,24 @@ func test_overwatch() -> void:
 	var reactions := ev.filter(func(x): return x["type"] == "reaction")
 	check(not reactions.is_empty(), "moving in view triggers reaction fire")
 	check(a.overwatch < 4, "reaction shot consumes an overwatch pip")
+
+
+func test_contact_stops_move() -> void:
+	var b = blank_battle(20, 20)
+	var a := soldier(b, Vector2i(2, 18))
+	a.vision = 8.0
+	var e := soldier(b, Vector2i(2, 4), Unit.Side.ALIEN)
+	b._begin_side(Unit.Side.VIGIL)
+	b.update_vision()
+	check(not b.vigil_visible.has(e.pos), "alien starts out of sight")
+	var ev: Array = b.move(a, Vector2i(2, 9))
+	var spotted := ev.filter(func(x): return x["type"] == "spotted")
+	check(spotted.size() == 1 and spotted[0]["interrupted"], "new contact interrupts the move")
+	check(a.pos == Vector2i(2, 12), "soldier stops on the first tile with sight (8 tiles)")
+	check(a.pips == 2, "pips charged only for distance travelled (6 tiles = 2 pips)")
+	# Moving again with the alien already in sight does not interrupt.
+	var ev2: Array = b.move(a, Vector2i(3, 11))
+	check(ev2.filter(func(x): return x["type"] == "spotted").is_empty() and a.pos == Vector2i(3, 11), "known contact does not interrupt")
 
 
 func test_stray_destroys_terrain() -> void:

@@ -35,9 +35,16 @@ The simulation core has headless tests:
 | **1** / **2** | Shot mode: snap (1 pip) or aimed (2 pips) |
 | **G**, then click a tile | Throw a grenade (1 pip). The blast radius is previewed |
 | **O** | Overwatch: reserve all remaining pips for reaction shots |
+| **T** / **F** | Jump the camera to the next enemy in sight, with its odds / fire at it |
 | **Space** | End the turn |
-| **WASD** / **Q E** / mouse wheel | Pan / rotate 90° / zoom |
-| Right-click / **Esc** | Cancel the current mode |
+| Two-finger swipe, right- or middle-drag, **WASD**, screen edge | Pan |
+| Pinch / mouse wheel | Zoom |
+| **Q E** | Rotate 90° |
+| Right-click (without dragging) / **Esc** | Cancel the current mode |
+
+**Pips:** each soldier has 4 action pips per turn, spent in any mix. Moving costs one pip per movement band (the colored rings). A snap shot costs 1, an aimed shot 2, a grenade 1. Overwatch saves whatever is left for reaction shots.
+
+**Contact:** a move stops early when the soldier spots an alien the squad couldn't see. You pay only for the distance walked. The ◉ next to a soldier's name counts the enemies they can see. Red rings mark aliens the selected soldier can shoot now. Amber rings, shown while previewing a move, mark aliens they would see from there.
 
 ## Milestone 1 scope
 
@@ -49,6 +56,7 @@ The simulation core has headless tests:
 - **Honest hit chances** with a full modifier breakdown, grazes, and damage ranges (D2).
 - **Missed shots travel on as projectiles** and can damage terrain or hit other units.
 - Destructible walls and objects. Frag grenades.
+- Moves halt on new contact, and you pay only for the distance walked.
 - Overwatch: each reserved pip pays for one reaction shot, and the Reactions stat sets the penalty.
 - Two alien types with **perception-limited AI** (D3):
   - **Whisperers:** ranged attackers with shared sight.

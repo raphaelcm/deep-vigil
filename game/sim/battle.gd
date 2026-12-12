@@ -219,6 +219,11 @@ static func shot_cost(mode: String) -> int:
 
 # ---------------------------------------------------------------- commands
 
+## Moves a unit along the cheapest path. Pips are charged for the distance actually travelled.
+## The move stops early when the mover makes NEW contact: for Vigil, an alien the squad could not
+## see when the move began; for aliens, a soldier this alien neither saw nor knew about.
+## Events: "move" segments, "spotted" (mover saw new enemies), "revealed" (an alien came into Vigil's view),
+## and any reaction fire.
 func move(u: Unit, dest: Vector2i) -> Array:
 	var ev: Array = []
 	if not _can_act(u):
@@ -228,17 +233,23 @@ func move(u: Unit, dest: Vector2i) -> Array:
 	if path.is_empty():
 		return ev
 	var cost: float = search["cost"][dest]
-	var need := Pathing.pips_for_cost(cost, u.mobility)
-	if need > u.pips:
+	if Pathing.pips_for_cost(cost, u.mobility) > u.pips:
 		return ev
 	command_log.append(["move", u.id, dest])
-	u.pips -= need
+	var start := u.pos
+	var known_enemies := _enemies_known_to(u)
+	var was_revealed := u.side == Unit.Side.ALIEN and vigil_visible.has(u.pos)
 	var segment: Array = [u.pos]
 	for step in path:
 		u.pos = step
 		segment.append(step)
 		if u.side == Unit.Side.VIGIL:
 			update_vision()
+		elif not was_revealed and vigil_visible.has(u.pos):
+			was_revealed = true
+			ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
+			segment = [u.pos]
+			ev.append({"type": "revealed", "unit": u.id})
 		var watchers := _reaction_watchers(u)
 		if not watchers.is_empty():
 			ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
@@ -251,13 +262,53 @@ func move(u: Unit, dest: Vector2i) -> Array:
 				ev.append_array(_resolve_shot(w, u, "snap", true))
 			if not u.alive:
 				break
+		var fresh := _new_contacts(u, known_enemies)
+		if not fresh.is_empty():
+			if segment.size() > 1:
+				ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
+			segment = [u.pos]
+			ev.append({"type": "spotted", "unit": u.id, "enemies": fresh, "interrupted": step != dest})
+			if u.side == Unit.Side.ALIEN:
+				for id in fresh:
+					u.known[id] = units[id].pos
+				u.awareness = Unit.Awareness.ENGAGED
+			break
 	if segment.size() > 1:
 		ev.append({"type": "move", "unit": u.id, "path": segment})
+	u.pips -= Pathing.pips_for_cost(search["cost"].get(u.pos, cost), u.mobility) if u.pos != start else 0
+	u.pips = max(u.pips, 0)
 	if u.alive:
 		ev.append_array(_noise(u.pos, 3, u))
 	update_vision()
 	ev.append_array(_check_winner())
 	return ev
+
+
+## Enemy ids this unit's side already has contact with (for Vigil: squad sight; for an alien: its own sight and memory).
+func _enemies_known_to(u: Unit) -> Dictionary:
+	var out := {}
+	for e in units:
+		if not e.alive or e.side == u.side:
+			continue
+		if u.side == Unit.Side.VIGIL:
+			if vigil_visible.has(e.pos):
+				out[e.id] = true
+		elif u.known.has(e.id) or can_see(u, e.pos):
+			out[e.id] = true
+	return out
+
+
+func _new_contacts(u: Unit, known_enemies: Dictionary) -> Array:
+	var out: Array = []
+	for e in units:
+		if e.alive and e.side != u.side and not known_enemies.has(e.id) and can_see(u, e.pos):
+			out.append(e.id)
+	return out
+
+
+## Enemies this unit can currently see (for Vigil, only aliens the squad can see).
+func enemies_in_sight(u: Unit) -> Array:
+	return units.filter(func(e): return e.alive and e.side != u.side and can_see(u, e.pos))
 
 
 func shoot(u: Unit, target: Unit, mode: String = "aimed") -> Array:

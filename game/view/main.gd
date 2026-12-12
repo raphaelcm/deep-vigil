@@ -22,6 +22,8 @@ const C_WHISPER := Color(0.25, 0.85, 0.95)
 const C_RATTLER := Color(0.62, 0.30, 0.95)
 const C_PHOSPHOR := Color(0.55, 1.0, 0.55)
 const C_WARN := Color(1.0, 0.62, 0.20)
+const C_TARGET := Color(1.0, 0.22, 0.18)
+const C_PREVIEW := Color(1.0, 0.75, 0.25)
 const BAND_COLORS := [Color(0.3, 0.85, 1.0, 0.26), Color(0.3, 0.85, 1.0, 0.13), Color(1.0, 0.8, 0.3, 0.09), Color(1.0, 0.6, 0.25, 0.05)]
 const WALL_H_FULL := 1.6
 const WALL_H_HALF := 0.6
@@ -39,8 +41,14 @@ var cam_pivot: Node3D
 var cam: Camera3D
 var cam_yaw := 45.0
 var cam_target_yaw := 45.0
-var zoom := 16.0
+var zoom := 20.0
+var aim_target = null  # alien the camera is showing via T, fired at with F
 var cam_focus = null  # Vector3 the camera is gliding to, or null
+var drag_button := -1        # mouse button currently dragging the map (right or middle), or -1
+var drag_moved := false
+var drag_last := Vector2.ZERO
+var target_marks := {}       # alien id -> MeshInstance3D ring under the alien
+const EDGE_PAN_PX := 14.0
 var _last_focused = null
 
 
@@ -131,6 +139,22 @@ func _build_camera() -> void:
 	cam.far = 200.0
 	cam_pivot.add_child(cam)
 	_update_camera()
+
+
+## Ground point (y = 0) under a screen position.
+func _ground_at(screen: Vector2) -> Vector3:
+	var o := cam.project_ray_origin(screen)
+	var n := cam.project_ray_normal(screen)
+	if abs(n.y) < 0.0001:
+		return cam_pivot.position
+	return o + n * (-o.y / n.y)
+
+
+func _clamp_pivot() -> void:
+	var m: TacMap = battle.map
+	cam_pivot.position.x = clampf(cam_pivot.position.x, -2.0, m.width + 2.0)
+	cam_pivot.position.z = clampf(cam_pivot.position.z, -2.0, m.height + 2.0)
+	cam_pivot.position.y = 0.0
 
 
 func _update_camera() -> void:
@@ -271,6 +295,18 @@ func _build_units() -> void:
 		lbl.outline_size = 10
 		lbl.position.y = 1.65
 		root.add_child(lbl)
+		if u.side == Unit.Side.ALIEN:
+			var ring_mi := MeshInstance3D.new()
+			var tr := TorusMesh.new()
+			tr.inner_radius = 0.38
+			tr.outer_radius = 0.47
+			var rm2 := _mat(C_TARGET, true)
+			tr.material = rm2
+			ring_mi.mesh = tr
+			ring_mi.position.y = 0.04
+			ring_mi.visible = false
+			root.add_child(ring_mi)
+			target_marks[u.id] = ring_mi
 		root.position = _tile_pos(u.pos)
 		add_child(root)
 		unit_nodes[u.id] = root
@@ -281,11 +317,11 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud_top = _hud_label(layer, Vector2(16, 12), 20)
-	hud_unit = _hud_label(layer, Vector2(16, 560), 16)
+	hud_unit = _hud_label(layer, Vector2(16, 610), 15)
 	hud_hover = _hud_label(layer, Vector2(1180, 60), 16)
 	hud_log = _hud_label(layer, Vector2(1180, 560), 14)
 	hud_help = _hud_label(layer, Vector2(16, 866), 14)
-	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   Tab: next   Space: end turn   WASD/QE/wheel: camera"
+	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
 	hud_banner = _hud_label(layer, Vector2(560, 380), 40)
 	hud_banner.add_theme_color_override("font_color", C_WARN)
 
@@ -356,14 +392,54 @@ func _refresh_units() -> void:
 			pips = " " + "●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips)
 			if u.overwatch > 0:
 				pips += " OW%d" % u.overwatch
+			var seen_n: int = battle.enemies_in_sight(u).size()
+			if seen_n > 0:
+				pips += "  ◉%d" % seen_n
 		lbl.text = "%s %d/%d%s" % [u.name.get_slice(" ", 0) if u.side == Unit.Side.VIGIL else u.role, u.hp, u.max_hp, pips]
 		lbl.modulate = C_PHOSPHOR if u.side == Unit.Side.VIGIL else (C_WHISPER if u.kind == "whisperer" else C_RATTLER)
+	_refresh_marks()
 	select_ring.visible = selected != null and selected.alive
 	if select_ring.visible:
 		select_ring.position = _tile_pos(selected.pos) + Vector3(0, 0.05, 0)
 		if selected != _last_focused:
 			_last_focused = selected
 			focus_on(selected.pos)
+
+
+## The tile a move preview is pointing at, or null.
+func _preview_tile():
+	if selected == null or not selected.alive or grenade_mode or search.is_empty():
+		return null
+	if search["cost"].has(hover) and hover != selected.pos:
+		return hover
+	return null
+
+
+## Aliens visible to the squad that a soldier at tile t could see.
+func _aliens_seen_from(t: Vector2i) -> Array:
+	return battle.living(Unit.Side.ALIEN).filter(func(a): return battle.vigil_visible.has(a.pos) and battle.can_see_from(t, a.pos, selected.vision))
+
+
+## Rings under aliens: red = the selected soldier can shoot it now; amber = it would be in sight from the hovered move tile.
+func _refresh_marks() -> void:
+	var preview = _preview_tile()
+	var from_preview: Array = _aliens_seen_from(preview) if preview != null else []
+	for id in target_marks:
+		var a = battle.units[id]
+		var ring: MeshInstance3D = target_marks[id]
+		ring.visible = false
+		if not a.alive or not battle.vigil_visible.has(a.pos) or selected == null or not selected.alive:
+			continue
+		var col = null
+		if preview != null:
+			if from_preview.has(a):
+				col = C_PREVIEW
+		elif battle.can_see(selected, a.pos):
+			col = C_TARGET
+		if col != null:
+			ring.visible = true
+			(ring.mesh.material as StandardMaterial3D).albedo_color = col
+		ring.scale = Vector3.ONE * (1.35 if a == aim_target and preview == null else 1.0)
 
 
 func _refresh_overlay() -> void:
@@ -399,14 +475,30 @@ func _refresh_hud() -> void:
 	var alive_aliens: int = battle.living(Unit.Side.ALIEN).size()
 	var seen_aliens: int = battle.living(Unit.Side.ALIEN).filter(func(a): return battle.vigil_visible.has(a.pos)).size()
 	hud_top.text = "DEEP VIGIL // TACTICAL PROTOTYPE      TURN %d — %s      hostiles in sight: %d" % [battle.turn, side_name, seen_aliens]
+	if battle.side == Unit.Side.VIGIL and battle.winner == -1 and battle.living(Unit.Side.VIGIL).all(func(v): return v.pips == 0):
+		hud_top.text += "      ALL PIPS SPENT — press Space to end the turn"
 	if selected != null and selected.alive:
 		var u = selected
-		hud_unit.text = "%s — %s\nHP %d/%d   Aim %d   Mobility %.1f tiles/pip   Reactions %d\nPips %s%s   Grenades %d\nWeapon: %s   Shot mode: %s%s" % [
-			u.name, u.role, u.hp, u.max_hp, u.aim, u.mobility, u.reactions,
-			"●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips),
-			("   OVERWATCH x%d" % u.overwatch) if u.overwatch > 0 else "",
-			u.grenades, u.weapon["name"], shot_mode.to_upper(),
-			"   [GRENADE: click a tile]" if grenade_mode else ""]
+		var lines: Array = []
+		lines.append("%s — %s" % [u.name, u.role])
+		lines.append("HP %d/%d   Aim %d   Reactions %d   Grenades %d" % [u.hp, u.max_hp, u.aim, u.reactions, u.grenades])
+		lines.append("ACTION PIPS  %s  %d of %d left%s" % ["●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips), u.pips, Unit.MAX_PIPS,
+			("   OVERWATCH x%d" % u.overwatch) if u.overwatch > 0 else ""])
+		lines.append("  Spend in any mix:  move %.1f tiles per pip  ·  snap shot 1  ·  aimed shot 2  ·  grenade 1" % u.mobility)
+		lines.append("  Overwatch (O) saves every pip left as a reaction shot.")
+		lines.append("Weapon: %s   Click-to-shoot mode: %s (%d pip%s)%s" % [u.weapon["name"], shot_mode.to_upper(), Battle.shot_cost(shot_mode),
+			"s" if Battle.shot_cost(shot_mode) > 1 else "", "   [GRENADE: click a tile]" if grenade_mode else ""])
+		var targets: Array = battle.enemies_in_sight(u)
+		if targets.is_empty():
+			lines.append("No hostiles in sight.")
+		elif aim_target != null and targets.has(aim_target):
+			lines.append("◉ TARGET %d/%d: %s — F to fire, T for next" % [targets.find(aim_target) + 1, targets.size(), aim_target.role])
+		else:
+			var parts: Array = []
+			for a in targets:
+				parts.append("%s %d%%" % [a.role, battle.hit_chance(u, a, shot_mode)["total"]])
+			lines.append("◉ IN SIGHT: " + ",  ".join(parts) + "   (T: show)")
+		hud_unit.text = "\n".join(lines)
 	else:
 		hud_unit.text = ""
 	hud_hover.text = _hover_text()
@@ -433,7 +525,9 @@ func _hover_text() -> String:
 			for mode in ["snap", "aimed"]:
 				var hc: Dictionary = battle.hit_chance(selected, occupant, mode)
 				lines.append("")
-				lines.append("%s (%d pip%s): %d%%   graze band +%d" % [mode.to_upper(), Battle.shot_cost(mode), "s" if Battle.shot_cost(mode) > 1 else "", hc["total"], Battle.GRAZE_BAND])
+				var cost := Battle.shot_cost(mode)
+				var afford := "" if selected.pips >= cost else "   (not enough pips)"
+				lines.append("%s — %d pip%s: %d%%   graze band +%d%s" % [mode.to_upper(), cost, "s" if cost > 1 else "", hc["total"], Battle.GRAZE_BAND, afford])
 				for p in hc["parts"]:
 					lines.append("   %-14s %+d" % [p[0], p[1]])
 			lines.append("")
@@ -448,7 +542,13 @@ func _hover_text() -> String:
 		return "\n".join(lines)
 	if not search.is_empty() and search["cost"].has(hover) and hover != selected.pos:
 		var c: float = search["cost"][hover]
-		lines.append("MOVE  %.1f tiles  =  %d pip(s)" % [c, Pathing.pips_for_cost(c, selected.mobility)])
+		var need := Pathing.pips_for_cost(c, selected.mobility)
+		lines.append("MOVE  %.1f tiles  =  %d pip%s  (%d left after)" % [c, need, "s" if need > 1 else "", selected.pips - need])
+		var from_there := _aliens_seen_from(hover)
+		if from_there.is_empty():
+			lines.append("From there: no known hostiles in sight")
+		else:
+			lines.append("From there: ◉ " + ", ".join(from_there.map(func(a): return a.role)) + " in sight")
 	if m.walkable(hover):
 		var sides := CoverCalc.cover_sides(m, hover)
 		var names := {0: "-", 1: "HALF", 2: "FULL"}
@@ -472,9 +572,22 @@ func _process(delta: float) -> void:
 		pan.x -= 1
 	if Input.is_key_pressed(KEY_D):
 		pan.x += 1
+	if pan == Vector3.ZERO and drag_button == -1 and DisplayServer.window_is_focused():
+		var mp := get_viewport().get_mouse_position()
+		var vs := get_viewport().get_visible_rect().size
+		if Rect2(Vector2.ZERO, vs).has_point(mp):
+			if mp.x < EDGE_PAN_PX:
+				pan.x -= 1
+			elif mp.x > vs.x - EDGE_PAN_PX:
+				pan.x += 1
+			if mp.y < EDGE_PAN_PX:
+				pan.z -= 1
+			elif mp.y > vs.y - EDGE_PAN_PX:
+				pan.z += 1
 	if pan != Vector3.ZERO:
 		cam_focus = null
 		cam_pivot.position += pan.normalized().rotated(Vector3.UP, deg_to_rad(cam_yaw)) * delta * zoom * 0.9
+		_clamp_pivot()
 	elif cam_focus != null:
 		cam_pivot.position = cam_pivot.position.lerp(cam_focus, min(1.0, delta * 6.0))
 		if cam_pivot.position.distance_to(cam_focus) < 0.02:
@@ -484,25 +597,57 @@ func _process(delta: float) -> void:
 		_update_camera()
 
 
+func _set_zoom(z: float) -> void:
+	zoom = clampf(z, 6.0, 34.0)
+	_update_camera()
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	# Camera: trackpad two-finger swipe pans, pinch zooms; right- or middle-drag grabs the map; wheel zooms.
+	if event is InputEventPanGesture:
+		cam_focus = null
+		var right := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(cam_yaw))
+		var fwd := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(cam_yaw))
+		cam_pivot.position += (right * event.delta.x + fwd * event.delta.y) * zoom * 0.025
+		_clamp_pivot()
+		return
+	if event is InputEventMagnifyGesture:
+		_set_zoom(zoom / event.factor)
+		return
+	if event is InputEventMouseButton:
+		if event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			if event.pressed:
+				drag_button = event.button_index
+				drag_moved = false
+				drag_last = event.position
+			elif event.button_index == drag_button:
+				drag_button = -1
+				if not drag_moved and event.button_index == MOUSE_BUTTON_RIGHT:
+					grenade_mode = false
+					_refresh_overlay()
+					_refresh_hud()
+			return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom = max(6.0, zoom - 1.0)
-			_update_camera()
+			_set_zoom(zoom - 1.0 * max(event.factor, 1.0))
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = min(34.0, zoom + 1.0)
-			_update_camera()
+			_set_zoom(zoom + 1.0 * max(event.factor, 1.0))
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			_click(_mouse_tile(event.position))
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			grenade_mode = false
-			_refresh_overlay()
-			_refresh_hud()
 	elif event is InputEventMouseMotion:
+		if drag_button != -1:
+			if event.position.distance_to(drag_last) > 2.0 or drag_moved:
+				drag_moved = true
+				cam_focus = null
+				cam_pivot.position += _ground_at(drag_last) - _ground_at(event.position)
+				_clamp_pivot()
+				drag_last = event.position
+			return
 		var t := _mouse_tile(event.position)
 		if t != hover:
 			hover = t
 			_refresh_overlay()
+			_refresh_marks()
 			_refresh_hud()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
@@ -521,6 +666,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				_do(battle.set_overwatch(selected) if selected != null else [])
 			KEY_TAB:
 				_select_next()
+				aim_target = null
+			KEY_T:
+				_cycle_target()
+			KEY_F:
+				if aim_target != null and aim_target.alive and selected != null:
+					var mode := shot_mode
+					if mode == "aimed" and selected.pips < 2:
+						mode = "snap"
+					_do(battle.shoot(selected, aim_target, mode))
 			KEY_SPACE:
 				_end_turn()
 			KEY_ESCAPE:
@@ -561,6 +715,23 @@ func _click(t: Vector2i) -> void:
 		return
 	if not search.is_empty() and search["cost"].has(t) and t != selected.pos:
 		_do(battle.move(selected, t))
+
+
+## Cycle the camera through the enemies the selected soldier can see; the HUD shows the odds.
+func _cycle_target() -> void:
+	if selected == null or not selected.alive:
+		return
+	var targets: Array = battle.enemies_in_sight(selected)
+	if targets.is_empty():
+		aim_target = null
+		return
+	var i := targets.find(aim_target)
+	aim_target = targets[(i + 1) % targets.size()]
+	hover = aim_target.pos
+	focus_on(aim_target.pos)
+	_refresh_overlay()
+	_refresh_marks()
+	_refresh_hud()
 
 
 func _select_next() -> void:
@@ -630,6 +801,16 @@ func _play(events: Array) -> void:
 					node.position = _tile_pos(e["path"][-1])
 				if u.side == Unit.Side.VIGIL:
 					_refresh_fog()
+			"spotted":
+				var mover = battle.units[e["unit"]]
+				if mover.side == Unit.Side.VIGIL:
+					var names: Array = e["enemies"].map(func(id): return _name_of(id))
+					_log("CONTACT! %s spots %s.%s" % [_name_of(e["unit"]), ", ".join(names), " Move halted." if e["interrupted"] else ""])
+					await _contact(mover.pos, battle.units[e["enemies"][0]].pos)
+			"revealed":
+				var al = battle.units[e["unit"]]
+				_log("CONTACT! %s sighted, moving." % al.role)
+				await _contact(al.pos, al.pos)
 			"reaction":
 				_log("REACTION FIRE: %s!" % _name_of(e["unit"]))
 			"shot":
@@ -674,6 +855,19 @@ func _play(events: Array) -> void:
 			"game_over":
 				_log("AREA SECURE." if e["winner"] == Unit.Side.VIGIL else "The squad is gone. Until the dark ends.")
 		_refresh_hud()
+
+
+## Contact alert: banner, "!" over the spotter, camera glides to the contact, short beat.
+func _contact(spotter: Vector2i, enemy: Vector2i) -> void:
+	_refresh_fog()
+	_refresh_units()
+	_float_text(spotter, "!", C_TARGET)
+	hud_banner.text = "CONTACT"
+	hud_banner.visible = true
+	focus_on(enemy)
+	await get_tree().create_timer(0.9).timeout
+	hud_banner.text = ""
+	hud_banner.visible = false
 
 
 func _tracer(e: Dictionary) -> void:
@@ -762,10 +956,10 @@ func _maybe_screenshot() -> void:
 			var targets: Array = battle.living(Unit.Side.ALIEN).filter(func(a): return battle.vigil_visible.has(a.pos) and battle.can_see(u, a.pos))
 			if not targets.is_empty():
 				selected = u
-				hover = targets[0].pos
 				_refresh_all()
+				_cycle_target()
 				break
-		await get_tree().create_timer(0.4).timeout
+		await get_tree().create_timer(1.2).timeout
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_2.png"))
 		print("screenshot saved: ", path.replace(".png", "_2.png"))
 	get_tree().quit()

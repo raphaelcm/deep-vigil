@@ -118,8 +118,13 @@ func _whisperer(b, a: Unit) -> Array:
 				best_tile = t
 		if best_tile != null and best_tile != a.pos:
 			ev.append_array(b.move(a, best_tile))
-		if a.alive and a.pips > 0:
-			ev.append_array(b.set_overwatch(a))
+		if a.alive and a.pips > 0 and b.winner == -1:
+			var vis: Array = b.seen_by(a)
+			if not vis.is_empty():
+				var bt := _best_target(b, a, vis, a.pos, "snap")
+				ev.append_array(b.shoot(a, bt["target"], "snap"))
+			else:
+				ev.append_array(b.set_overwatch(a))
 		return ev
 	return _wander(b, a)
 
