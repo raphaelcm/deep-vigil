@@ -49,6 +49,7 @@ var drag_moved := false
 var drag_last := Vector2.ZERO
 var target_marks := {}       # alien id -> MeshInstance3D ring under the alien
 const EDGE_PAN_PX := 14.0
+const TRACKPAD_PAN_SPEED := 0.006  # world units per gesture unit, scaled by zoom
 var _last_focused = null
 
 
@@ -608,7 +609,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		cam_focus = null
 		var right := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(cam_yaw))
 		var fwd := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(cam_yaw))
-		cam_pivot.position += (right * event.delta.x + fwd * event.delta.y) * zoom * 0.025
+		cam_pivot.position += (right * event.delta.x + fwd * event.delta.y) * zoom * TRACKPAD_PAN_SPEED
 		_clamp_pivot()
 		return
 	if event is InputEventMagnifyGesture:
