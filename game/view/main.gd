@@ -49,7 +49,7 @@ var drag_moved := false
 var drag_last := Vector2.ZERO
 var target_marks := {}       # alien id -> MeshInstance3D ring under the alien
 const EDGE_PAN_PX := 14.0
-const TRACKPAD_PAN_SPEED := 0.006  # world units per gesture unit, scaled by zoom
+const TRACKPAD_PAN_SPEED := 0.0035  # world units per gesture unit, scaled by zoom
 var _last_focused = null
 
 
