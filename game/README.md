@@ -12,7 +12,7 @@ Optional user arguments go after `--`:
 - `--seed=N` picks the map. The default is 7.
 - `--shot=/path/out.png` saves a screenshot and quits.
 - Add `--demo` to also play one move and an alien turn, then save a second screenshot (`out_2.png`).
-- Use `--demo-overwatch` instead to show overwatch held-fire lanes, or `--demo-hidden` to capture the hidden-movement screen during the alien turn.
+- Use `--demo-overwatch` instead to show overwatch blocker lines and a held shot, or `--demo-hidden` to capture the hidden-movement screen during the alien turn.
 
 For example: `Godot --path game -- --seed=3 --shot=/tmp/dv.png --demo`
 
@@ -58,7 +58,7 @@ The simulation core has headless tests:
 - **Missed shots travel on as projectiles** and can damage terrain or hit other units.
 - Destructible walls and objects. Frag grenades.
 - Moves halt on new contact, and you pay only for the distance walked.
-- **Fire discipline:** a soldier on overwatch holds fire if a squadmate could be hit by a miss, and keeps the pip. Deliberate shots warn ⚠ when a squadmate is in the line of fire. Select a soldier on overwatch to see red tiles where they'd hold fire. Aliens have no such discipline.
+- **Fire discipline:** a soldier on overwatch holds fire if a squadmate could be hit by a miss, and keeps the pip. Deliberate shots warn ⚠ when a squadmate is in the line of fire. When it happens on the alien turn, you see the shot they held (amber) and the squadmate in the way (red). On your turn, a faint line from the selected soldier to a squadmate means that squadmate blocks part of their overwatch, with the share shown. Aliens have no such discipline.
 - **Hidden movement:** when aliens act out of sight during their turn, the board goes dark under a HIDDEN MOVEMENT screen (art to come). Their footsteps, voices, gunfire and collapsing cover are still heard, positioned in stereo where they happen. The screen lifts the moment something comes into view.
 - **Sound:** every effect is synthesized at startup (`view/sound.gd`, about 80 ms). There are no audio files.
 - Overwatch: each reserved pip pays for one reaction shot, and the Reactions stat sets the penalty.

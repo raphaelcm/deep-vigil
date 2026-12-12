@@ -277,7 +277,10 @@ func move(u: Unit, dest: Vector2i) -> Array:
 			var key := "%d>%d" % [h[0].id, u.id]
 			if not held_logged.has(key):
 				held_logged[key] = true
-				ev.append({"type": "check_fire", "unit": h[0].id, "target": u.id, "friendlies": h[1].map(func(f): return f.id)})
+				if segment.size() > 1:
+					ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
+					segment = [u.pos]
+				ev.append({"type": "check_fire", "unit": h[0].id, "target": u.id, "at": u.pos, "friendlies": h[1].map(func(f): return f.id)})
 		if not watchers.is_empty():
 			ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
 			segment = [u.pos]

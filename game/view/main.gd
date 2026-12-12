@@ -24,7 +24,6 @@ const C_RATTLER := Color(0.62, 0.30, 0.95)
 const C_PHOSPHOR := Color(0.55, 1.0, 0.55)
 const C_WARN := Color(1.0, 0.62, 0.20)
 const C_TARGET := Color(1.0, 0.22, 0.18)
-const C_HOLD := Color(1.0, 0.25, 0.15, 0.28)  # overwatch will hold fire at targets on these tiles
 const C_BANKED := Color(0.45, 1.0, 0.55, 0.30)  # tiles already paid for this turn (free to walk)
 const C_PREVIEW := Color(1.0, 0.75, 0.25)
 const BAND_COLORS := [Color(0.3, 0.85, 1.0, 0.26), Color(0.3, 0.85, 1.0, 0.13), Color(1.0, 0.8, 0.3, 0.09), Color(1.0, 0.6, 0.25, 0.05)]
@@ -101,6 +100,8 @@ func _ready() -> void:
 	_build_hud()
 	fx_root = Node3D.new()
 	add_child(fx_root)
+	blocker_root = Node3D.new()
+	add_child(blocker_root)
 	sfx = Sound.new()
 	add_child(sfx)
 	var ear := AudioListener3D.new()
@@ -340,7 +341,7 @@ func _build_hud() -> void:
 	hud_log = _hud_label(layer, Vector2(1180, 560), 14)
 	hud_help = _hud_label(layer, Vector2(16, 866), 14)
 	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
-	hud_banner = _hud_label(layer, Vector2(560, 380), 40)
+	hud_banner = _hud_label(layer, Vector2(560, 120), 40)
 	hud_banner.add_theme_color_override("font_color", C_WARN)
 	# Dread screen: covers the board while aliens act unseen. Black for now; art goes in the ColorRect.
 	hidden_layer = CanvasLayer.new()
@@ -477,22 +478,86 @@ func _refresh_marks() -> void:
 		ring.scale = Vector3.ONE * (1.35 if a == aim_target and preview == null else 1.0)
 
 
-var _held_cache_key := ""
-var _held_cache: Array = []
+var _block_cache_key := ""
+var _block_cache := {}
+var _block_drawn_key := ""
+var blocker_root: Node3D
 
 
-## Tiles this soldier can see where overwatch would hold fire, because a squadmate is in the line.
-func _held_fire_tiles(u) -> Array:
+## Squadmates that would make this soldier's overwatch hold fire, as friend id -> the share of the
+## tiles this soldier can see where that friend would be in the line of fire.
+func _overwatch_blockers(u) -> Dictionary:
 	var key := "%d|%s|%d|%s" % [u.id, u.pos, battle.map.revision, str(battle.living(Unit.Side.VIGIL).map(func(v): return v.pos))]
-	if key == _held_cache_key:
-		return _held_cache
-	var out: Array = []
+	if key == _block_cache_key:
+		return _block_cache
+	var counts := {}
+	var total := 0
 	for t in battle.visible_from(u):
-		if t != u.pos and battle.map.walkable(t) and not battle.friendlies_in_fire_line(u, t).is_empty():
-			out.append(t)
-	_held_cache_key = key
-	_held_cache = out
+		if t == u.pos or not battle.map.walkable(t):
+			continue
+		total += 1
+		for f in battle.friendlies_in_fire_line(u, t):
+			counts[f.id] = counts.get(f.id, 0) + 1
+	var out := {}
+	for id in counts:
+		out[id] = float(counts[id]) / maxf(1.0, float(total))
+	_block_cache_key = key
+	_block_cache = out
 	return out
+
+
+## Significant blockers only: below this share of the view, the line would just be noise.
+const BLOCK_SHOW := 0.1
+
+
+## Faint line from the selected soldier to each squadmate who blocks a real part of their overwatch.
+func _refresh_blockers() -> void:
+	var show: bool = selected != null and selected.alive and not busy and battle.side == Unit.Side.VIGIL and battle.winner == -1
+	var key := "none"
+	var blockers := {}
+	if show:
+		blockers = _overwatch_blockers(selected)
+		key = _block_cache_key + str(blockers.keys())
+	if key == _block_drawn_key:
+		return
+	_block_drawn_key = key
+	for c in blocker_root.get_children():
+		c.queue_free()
+	if not show:
+		return
+	for id in blockers:
+		if blockers[id] < BLOCK_SHOW:
+			continue
+		var f = battle.units[id]
+		_beam(blocker_root, _tile_pos(selected.pos) + Vector3(0, 0.9, 0), _tile_pos(f.pos) + Vector3(0, 0.9, 0), Color(1.0, 0.62, 0.2, 0.5), 0.06)
+
+
+func _beam(parent: Node3D, a: Vector3, b: Vector3, col: Color, width: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	var length := a.distance_to(b)
+	box.size = Vector3(width, width, length)
+	box.material = _mat(col, true, col.a < 1.0)
+	mi.mesh = box
+	parent.add_child(mi)
+	mi.position = (a + b) / 2.0
+	if length > 0.01:
+		mi.look_at(b, Vector3.UP)
+	return mi
+
+
+func _label3d(parent: Node3D, t: Vector2i, text: String, col: Color, height := 1.7, size := 48) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.font_size = size
+	l.pixel_size = 0.006
+	l.outline_size = 10
+	l.modulate = col
+	l.position = _tile_pos(t) + Vector3(0, height, 0)
+	parent.add_child(l)
+	return l
 
 
 func _refresh_overlay() -> void:
@@ -500,6 +565,7 @@ func _refresh_overlay() -> void:
 	for i in range(m.width * m.height):
 		overlay_mm.set_instance_color(i, Color(0, 0, 0, 0))
 	search = {}
+	_refresh_blockers()
 	if selected == null or not selected.alive or busy or battle.side != Unit.Side.VIGIL or battle.winner != -1:
 		return
 	if grenade_mode:
@@ -512,8 +578,6 @@ func _refresh_overlay() -> void:
 						overlay_mm.set_instance_color(m.idx(t), Color(1.0, 0.45, 0.1, 0.45))
 		return
 	if selected.overwatch > 0:
-		for t in _held_fire_tiles(selected):
-			overlay_mm.set_instance_color(m.idx(t), C_HOLD)
 		return
 	if selected.pips <= 0 and selected.move_credit < 1.0:
 		return
@@ -540,10 +604,16 @@ func _refresh_hud() -> void:
 		var lines: Array = []
 		lines.append("%s — %s" % [u.name, u.role])
 		lines.append("HP %d/%d   Aim %d   Reactions %d   Grenades %d" % [u.hp, u.max_hp, u.aim, u.reactions, u.grenades])
-		if u.overwatch > 0:
-			lines.append("ON OVERWATCH: red tiles = holds fire there (squadmate in the line).")
 		lines.append("ACTION PIPS  %s  %d of %d left%s" % ["●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips), u.pips, Unit.MAX_PIPS,
 			("   OVERWATCH x%d" % u.overwatch) if u.overwatch > 0 else ""])
+		if battle.side == Unit.Side.VIGIL:
+			var bl := _overwatch_blockers(u)
+			var parts: Array = []
+			for id in bl:
+				if bl[id] >= BLOCK_SHOW:
+					parts.append("%s %d%%" % [_name_of(id), roundi(bl[id] * 100.0)])
+			if not parts.is_empty():
+				lines.append("Overwatch blocked by (orange lines): %s of what %s can see" % [", ".join(parts), _name_of(u.id)])
 		if u.move_credit >= 0.5:
 			lines.append("  + %.1f tiles of movement already paid for (green tiles; lost on overwatch or end of turn)" % u.move_credit)
 		lines.append("  Spend in any mix:  move %.1f tiles per pip  ·  snap shot 1  ·  aimed shot 2  ·  grenade 1" % u.mobility)
@@ -995,9 +1065,7 @@ func _play(events: Array) -> void:
 				_voice(al)
 				await _contact(al.pos, al.pos)
 			"check_fire":
-				var names: Array = e["friendlies"].map(func(id): return _name_of(id))
-				_log("%s holds fire — %s in the line." % [_name_of(e["unit"]), ", ".join(names)])
-				_float_text(battle.units[e["unit"]].pos, "HOLD", C_PREVIEW)
+				await _hold_fire(e)
 			"reaction":
 				_log("REACTION FIRE: %s!" % _name_of(e["unit"]))
 			"shot":
@@ -1067,13 +1135,40 @@ func _play(events: Array) -> void:
 		_refresh_hud()
 
 
+func _banner(text: String) -> void:
+	hud_banner.text = text
+	hud_banner.visible = true
+	hud_banner.reset_size()
+	hud_banner.position.x = (get_viewport().get_visible_rect().size.x - hud_banner.get_combined_minimum_size().x) / 2.0
+
+
+## Overwatch held fire: show the shot it would have taken and who was in the way.
+func _hold_fire(e: Dictionary) -> void:
+	var w = battle.units[e["unit"]]
+	var names: Array = e["friendlies"].map(func(id): return _name_of(id))
+	_log("%s holds fire — %s in the line." % [_name_of(e["unit"]), ", ".join(names)])
+	var at: Vector2i = e["at"]
+	var fx := Node3D.new()
+	fx_root.add_child(fx)
+	var from := _tile_pos(w.pos) + Vector3(0, 0.9, 0)
+	_beam(fx, from, _tile_pos(at) + Vector3(0, 0.9, 0), C_PREVIEW, 0.12)
+	for id in e["friendlies"]:
+		var f = battle.units[id]
+		_beam(fx, from + Vector3(0, 0.25, 0), _tile_pos(f.pos) + Vector3(0, 1.15, 0), C_TARGET, 0.12)
+	_banner("%s HOLDS FIRE — %s in the line" % [_name_of(w.id).to_upper(), ", ".join(names)])
+	focus_on(Vector2i((w.pos + at) / 2))
+	await get_tree().create_timer(1.8).timeout
+	hud_banner.text = ""
+	hud_banner.visible = false
+	fx.queue_free()
+
+
 ## Contact alert: banner, "!" over the spotter, camera glides to the contact, short beat.
 func _contact(spotter: Vector2i, enemy: Vector2i) -> void:
 	_refresh_fog()
 	_refresh_units()
 	_float_text(spotter, "!", C_TARGET)
-	hud_banner.text = "CONTACT"
-	hud_banner.visible = true
+	_banner("CONTACT")
 	focus_on(enemy)
 	await get_tree().create_timer(0.9).timeout
 	hud_banner.text = ""
@@ -1180,7 +1275,12 @@ func _maybe_screenshot() -> void:
 		_refresh_all()
 		await get_tree().create_timer(0.8).timeout
 		get_viewport().get_texture().get_image().save_png(path)
-		print("screenshot saved: ", path)
+		print("screenshot saved: ", path, " blockers: ", _overwatch_blockers(squad[1]))
+		# Replay what a held shot looks like: an alien just past the front soldier.
+		var past: Vector2i = front.pos + (front.pos - squad[1].pos).sign() * 3
+		_hold_fire({"unit": squad[1].id, "at": past, "friendlies": [front.id]})
+		await get_tree().create_timer(0.8).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_hold.png"))
 		get_tree().quit()
 		return
 	if demo:
