@@ -23,6 +23,7 @@ const C_RATTLER := Color(0.62, 0.30, 0.95)
 const C_PHOSPHOR := Color(0.55, 1.0, 0.55)
 const C_WARN := Color(1.0, 0.62, 0.20)
 const C_TARGET := Color(1.0, 0.22, 0.18)
+const C_BANKED := Color(0.45, 1.0, 0.55, 0.30)  # tiles already paid for this turn (free to walk)
 const C_PREVIEW := Color(1.0, 0.75, 0.25)
 const BAND_COLORS := [Color(0.3, 0.85, 1.0, 0.26), Color(0.3, 0.85, 1.0, 0.13), Color(1.0, 0.8, 0.3, 0.09), Color(1.0, 0.6, 0.25, 0.05)]
 const WALL_H_FULL := 1.6
@@ -42,6 +43,7 @@ var cam: Camera3D
 var cam_yaw := 45.0
 var cam_target_yaw := 45.0
 var zoom := 20.0
+var scripted := false  # screenshot/demo mode: ignore live mouse and keyboard
 var aim_target = null  # alien the camera is showing via T, fired at with F
 var cam_focus = null  # Vector3 the camera is gliding to, or null
 var drag_button := -1        # mouse button currently dragging the map (right or middle), or -1
@@ -459,13 +461,14 @@ func _refresh_overlay() -> void:
 					if m.in_bounds(t) and Los.dist(t, hover) <= r + 0.01:
 						overlay_mm.set_instance_color(m.idx(t), Color(1.0, 0.45, 0.1, 0.45))
 		return
-	if selected.pips <= 0:
+	if selected.pips <= 0 and selected.move_credit < 1.0:
 		return
 	search = battle.reachable_for(selected)
 	for t in search["cost"]:
-		var need := Pathing.pips_for_cost(search["cost"][t], selected.mobility)
-		if need >= 1:
-			overlay_mm.set_instance_color(m.idx(t), BAND_COLORS[min(need, 4) - 1])
+		if t == selected.pos:
+			continue
+		var need: int = battle.pips_for_move(selected, search["cost"][t])
+		overlay_mm.set_instance_color(m.idx(t), C_BANKED if need == 0 else BAND_COLORS[min(need, 4) - 1])
 	if search["cost"].has(hover) and hover != selected.pos:
 		for t in Pathing.path_to(search, hover):
 			overlay_mm.set_instance_color(m.idx(t), Color(1.0, 1.0, 1.0, 0.55))
@@ -476,7 +479,7 @@ func _refresh_hud() -> void:
 	var alive_aliens: int = battle.living(Unit.Side.ALIEN).size()
 	var seen_aliens: int = battle.living(Unit.Side.ALIEN).filter(func(a): return battle.vigil_visible.has(a.pos)).size()
 	hud_top.text = "DEEP VIGIL // TACTICAL PROTOTYPE      TURN %d — %s      hostiles in sight: %d" % [battle.turn, side_name, seen_aliens]
-	if battle.side == Unit.Side.VIGIL and battle.winner == -1 and battle.living(Unit.Side.VIGIL).all(func(v): return v.pips == 0):
+	if battle.side == Unit.Side.VIGIL and battle.winner == -1 and battle.living(Unit.Side.VIGIL).all(func(v): return v.pips == 0 and v.move_credit < 1.0):
 		hud_top.text += "      ALL PIPS SPENT — press Space to end the turn"
 	if selected != null and selected.alive:
 		var u = selected
@@ -485,6 +488,8 @@ func _refresh_hud() -> void:
 		lines.append("HP %d/%d   Aim %d   Reactions %d   Grenades %d" % [u.hp, u.max_hp, u.aim, u.reactions, u.grenades])
 		lines.append("ACTION PIPS  %s  %d of %d left%s" % ["●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips), u.pips, Unit.MAX_PIPS,
 			("   OVERWATCH x%d" % u.overwatch) if u.overwatch > 0 else ""])
+		if u.move_credit >= 0.5:
+			lines.append("  + %.1f tiles of movement already paid for (green tiles; lost on overwatch or end of turn)" % u.move_credit)
 		lines.append("  Spend in any mix:  move %.1f tiles per pip  ·  snap shot 1  ·  aimed shot 2  ·  grenade 1" % u.mobility)
 		lines.append("  Overwatch (O) saves every pip left as a reaction shot.")
 		lines.append("Weapon: %s   Click-to-shoot mode: %s (%d pip%s)%s" % [u.weapon["name"], shot_mode.to_upper(), Battle.shot_cost(shot_mode),
@@ -543,8 +548,11 @@ func _hover_text() -> String:
 		return "\n".join(lines)
 	if not search.is_empty() and search["cost"].has(hover) and hover != selected.pos:
 		var c: float = search["cost"][hover]
-		var need := Pathing.pips_for_cost(c, selected.mobility)
-		lines.append("MOVE  %.1f tiles  =  %d pip%s  (%d left after)" % [c, need, "s" if need > 1 else "", selected.pips - need])
+		var need: int = battle.pips_for_move(selected, c)
+		if need == 0:
+			lines.append("MOVE  %.1f tiles  =  free (already paid)  (%.1f banked tiles left after)" % [c, selected.move_credit - c])
+		else:
+			lines.append("MOVE  %.1f tiles  =  %d pip%s  (%d left after)" % [c, need, "s" if need > 1 else "", selected.pips - need])
 		var from_there := _aliens_seen_from(hover)
 		if from_there.is_empty():
 			lines.append("From there: no known hostiles in sight")
@@ -573,7 +581,7 @@ func _process(delta: float) -> void:
 		pan.x -= 1
 	if Input.is_key_pressed(KEY_D):
 		pan.x += 1
-	if pan == Vector3.ZERO and drag_button == -1 and DisplayServer.window_is_focused():
+	if pan == Vector3.ZERO and drag_button == -1 and not scripted and DisplayServer.window_is_focused():
 		var mp := get_viewport().get_mouse_position()
 		var vs := get_viewport().get_visible_rect().size
 		if Rect2(Vector2.ZERO, vs).has_point(mp):
@@ -604,6 +612,8 @@ func _set_zoom(z: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if scripted:
+		return
 	# Camera: trackpad two-finger swipe pans, pinch zooms; right- or middle-drag grabs the map; wheel zooms.
 	if event is InputEventPanGesture:
 		cam_focus = null
@@ -743,7 +753,7 @@ func _select_next() -> void:
 	var start := squad.find(selected)
 	for i in range(1, squad.size() + 1):
 		var cand = squad[(start + i) % squad.size()]
-		if cand.pips > 0:
+		if cand.pips > 0 or cand.move_credit >= 1.0:
 			selected = cand
 			return
 	if selected == null or not selected.alive:
@@ -936,6 +946,7 @@ func _maybe_screenshot() -> void:
 			demo = true
 	if path == "":
 		return
+	scripted = true
 	await get_tree().create_timer(0.6).timeout
 	if demo:
 		# Hover the farthest reachable tile toward the enemy to show rings, path and HUD.
@@ -951,7 +962,19 @@ func _maybe_screenshot() -> void:
 	print("screenshot saved: ", path)
 	if demo:
 		# Advance: move, end turn twice, then screenshot again.
+		var mover = selected
 		await _do(battle.move(selected, hover))
+		if mover.alive:
+			selected = mover
+			hover = Vector2i(-1, -1)
+			_refresh_all()
+			await get_tree().create_timer(1.0).timeout
+			get_viewport().get_texture().get_image().save_png(path.replace(".png", "_moved.png"))
+			print("screenshot saved: ", path.replace(".png", "_moved.png"))
+			print("after move: pips %d, banked %.1f tiles at %s" % [mover.pips, mover.move_credit, mover.pos])
+			focus_on(mover.pos, true)
+			await get_tree().create_timer(0.3).timeout
+			get_viewport().get_texture().get_image().save_png(path.replace(".png", "_moved_squad.png"))
 		await _do(battle.end_turn())
 		for u in battle.living(Unit.Side.VIGIL):
 			var targets: Array = battle.living(Unit.Side.ALIEN).filter(func(a): return battle.vigil_visible.has(a.pos) and battle.can_see(u, a.pos))

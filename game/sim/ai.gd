@@ -48,7 +48,7 @@ func _rattler(b, a: Unit) -> Array:
 		var best_score := INF
 		for t in search["cost"]:
 			var d := Los.dist(t, goal)
-			var need := Pathing.pips_for_cost(search["cost"][t], a.mobility)
+			var need: int = b.pips_for_move(a, search["cost"][t])
 			var score := d * 10.0 + need
 			if d <= 1.5 and need < a.pips:
 				score -= 1000.0  # can reach and still strike

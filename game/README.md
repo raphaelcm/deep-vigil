@@ -42,7 +42,7 @@ The simulation core has headless tests:
 | **Q E** | Rotate 90° |
 | Right-click (without dragging) / **Esc** | Cancel the current mode |
 
-**Pips:** each soldier has 4 action pips per turn, spent in any mix. Moving costs one pip per movement band (the colored rings). A snap shot costs 1, an aimed shot 2, a grenade 1. Overwatch saves whatever is left for reaction shots.
+**Pips:** each soldier has 4 action pips per turn, spent in any mix. Moving costs one pip per movement band (the colored rings). A pip buys the whole band, so if you walk only part of it, the rest stays banked for the rest of the turn and shows as green tiles. That covers resuming a move cut short by contact, and splitting a band into two short moves. Banked tiles are lost on overwatch and at the end of the turn. A snap shot costs 1, an aimed shot 2, a grenade 1. Overwatch saves whatever is left for reaction shots.
 
 **Contact:** a move stops early when the soldier spots an alien the squad couldn't see. You pay only for the distance walked. The ◉ next to a soldier's name counts the enemies they can see. Red rings mark aliens the selected soldier can shoot now. Amber rings, shown while previewing a move, mark aliens they would see from there.
 

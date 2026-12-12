@@ -24,6 +24,7 @@ func _init() -> void:
 	test_move_pips()
 	test_overwatch()
 	test_contact_stops_move()
+	test_banked_movement()
 	test_stray_destroys_terrain()
 	test_grenade()
 	test_melee_once()
@@ -171,6 +172,34 @@ func test_contact_stops_move() -> void:
 	# Moving again with the alien already in sight does not interrupt.
 	var ev2: Array = b.move(a, Vector2i(3, 11))
 	check(ev2.filter(func(x): return x["type"] == "spotted").is_empty() and a.pos == Vector2i(3, 11), "known contact does not interrupt")
+
+
+func test_banked_movement() -> void:
+	var b = blank_battle(20, 20)
+	var a := soldier(b, Vector2i(2, 10))  # mobility 4
+	a.vision = 3.0
+	soldier(b, Vector2i(19, 0), Unit.Side.ALIEN)  # far away, keeps the battle running
+	b._begin_side(Unit.Side.VIGIL)
+	b.move(a, Vector2i(4, 10))
+	check(a.pips == 3 and is_equal_approx(a.move_credit, 2.0), "2 tiles costs 1 pip and banks 2 tiles")
+	check(b.pips_for_move(a, 2.0) == 0, "resuming within the band is free")
+	b.move(a, Vector2i(6, 10))
+	check(a.pips == 3 and is_equal_approx(a.move_credit, 0.0), "second 2-tile move uses the banked tiles")
+	b.move(a, Vector2i(11, 10))
+	check(a.pips == 1 and is_equal_approx(a.move_credit, 3.0), "5 tiles costs 2 pips, banks 3")
+	b.set_overwatch(a)
+	check(a.move_credit == 0.0, "overwatch forfeits banked movement")
+	# The interrupted-move case from play: stopped by contact, then finishing the same band costs nothing more.
+	var b2 = blank_battle(20, 20)
+	var s := soldier(b2, Vector2i(2, 18))
+	s.vision = 8.0
+	soldier(b2, Vector2i(2, 7), Unit.Side.ALIEN)
+	b2._begin_side(Unit.Side.VIGIL)
+	b2.update_vision()
+	b2.move(s, Vector2i(2, 14))
+	check(s.pos == Vector2i(2, 15) and s.pips == 3, "contact stops the soldier after 3 tiles for 1 pip")
+	b2.move(s, Vector2i(2, 14))
+	check(s.pos == Vector2i(2, 14) and s.pips == 3, "finishing the original 4-tile move costs no extra pip")
 
 
 func test_stray_destroys_terrain() -> void:

@@ -140,9 +140,26 @@ func occupied_except(u: Unit) -> Dictionary:
 	return out
 
 
+## Tiles reachable with the given number of pips (default: all remaining) plus any banked movement.
 func reachable_for(u: Unit, pips: int = -1) -> Dictionary:
 	var p := u.pips if pips < 0 else pips
-	return Pathing.reachable(map, u.pos, p * u.mobility, occupied_except(u))
+	return Pathing.reachable(map, u.pos, p * u.mobility + u.move_credit, occupied_except(u))
+
+
+## Pips a move of this many tiles would cost. Each movement pip buys a full band (Mobility tiles);
+## tiles already bought but not walked (move_credit) are used first.
+func pips_for_move(u: Unit, cost: float) -> int:
+	return Pathing.pips_for_cost(maxf(0.0, cost - u.move_credit), u.mobility)
+
+
+## Charges a walked distance: spends banked tiles first, then whole pips, and banks the remainder.
+func _charge_move(u: Unit, walked: float) -> void:
+	if walked <= u.move_credit + 0.0001:
+		u.move_credit = maxf(0.0, u.move_credit - walked)
+		return
+	var need := pips_for_move(u, walked)
+	u.move_credit = need * u.mobility - (walked - u.move_credit)
+	u.pips = max(0, u.pips - need)
 
 
 ## Cached line of sight between two tiles. The cache is dropped whenever map geometry changes.
@@ -233,7 +250,7 @@ func move(u: Unit, dest: Vector2i) -> Array:
 	if path.is_empty():
 		return ev
 	var cost: float = search["cost"][dest]
-	if Pathing.pips_for_cost(cost, u.mobility) > u.pips:
+	if pips_for_move(u, cost) > u.pips:
 		return ev
 	command_log.append(["move", u.id, dest])
 	var start := u.pos
@@ -275,8 +292,8 @@ func move(u: Unit, dest: Vector2i) -> Array:
 			break
 	if segment.size() > 1:
 		ev.append({"type": "move", "unit": u.id, "path": segment})
-	u.pips -= Pathing.pips_for_cost(search["cost"].get(u.pos, cost), u.mobility) if u.pos != start else 0
-	u.pips = max(u.pips, 0)
+	if u.pos != start:
+		_charge_move(u, search["cost"].get(u.pos, cost))
 	if u.alive:
 		ev.append_array(_noise(u.pos, 3, u))
 	update_vision()
@@ -320,6 +337,7 @@ func shoot(u: Unit, target: Unit, mode: String = "aimed") -> Array:
 			return ev
 		command_log.append(["melee", u.id, target.id])
 		u.pips = 0  # a melee strike ends the attacker's turn
+		u.move_credit = 0.0
 		ev.append_array(_resolve_shot(u, target, "melee", false))
 	else:
 		var cost := shot_cost(mode)
@@ -373,6 +391,7 @@ func set_overwatch(u: Unit) -> Array:
 	command_log.append(["overwatch", u.id])
 	u.overwatch = u.pips
 	u.pips = 0
+	u.move_credit = 0.0
 	return [{"type": "overwatch", "unit": u.id, "shots": u.overwatch}]
 
 
@@ -446,6 +465,7 @@ func _begin_side(s: int) -> void:
 	for u in units:
 		if u.side == s and u.alive:
 			u.pips = Unit.MAX_PIPS
+			u.move_credit = 0.0
 			u.overwatch = 0
 
 

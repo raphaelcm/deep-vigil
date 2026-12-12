@@ -21,6 +21,7 @@ var vision: float
 var weapon: Dictionary
 var grenades: int = 0
 var pips: int = 0
+var move_credit: float = 0.0  # tiles already paid for by a movement pip but not yet walked (this turn only)
 var overwatch: int = 0
 var alive: bool = true
 
