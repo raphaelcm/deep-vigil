@@ -1,7 +1,8 @@
 # Deep Vigil: Alien Roster and Ecology
 
-> **Status:** Draft v0.1, for review. This document is the source of truth for the enemy; [SPEC §7](SPEC.md#7-aliens-placeholder-roster) summarizes it.
+> **Status:** Draft v0.2, for review. This document is the source of truth for the enemy; [SPEC §7](SPEC.md#7-aliens-placeholder-roster) summarizes it.
 > **Names:** all names are placeholders. Every species is designed from its ecology first and its look last. Nothing here reuses another franchise's creatures or names.
+> **Naming convention (decided):** the names used here (Whisperer, Drifter, Seeder and so on) are **Vigil soldier slang**, and they are what barks and the UI use. Research reveals each species' **true name** and history in the encyclopedia. For example, the Whisperers turn out to be the *[true name TBD]*, a people who once sang their histories. This reinforces that the aliens were peoples once.
 
 ---
 
@@ -40,6 +41,19 @@ The "Brood Concord" is not an empire of individuals. The real organism is **the 
 **Humanity's future client form already exists: the Veneers.** They are grown from abducted human stock. Some of that stock was supplied by Meridian (SPEC §3.5). This is why the harvest and abduction missions matter, and it is the emotional core of the mid-game reveal: *these things are made from us.*
 
 Research reveals all of this in stages: autopsies, interrogations and the bleed-through visions of psi-implanted soldiers (SPEC §6.3.1). The player should feel the picture snap into focus over the campaign.
+
+**When the human origin is revealed (decided: hinted in Act 2, confirmed in Act 3):**
+- **Act 2 (the hint):** the Veneer autopsy finds **human DNA** in the host frame. Scientists can't explain it, and the encyclopedia entry ends on an uneasy note.
+- **Act 3 (the confirmation):** the Meridian black site (SPEC §3.5) shows the growing tanks and the shipping records. The stock came from abductees, and some came from Meridian.
+- The two beats build on each other: the player suspects, then knows, then knows who.
+
+**Freeing clients (decided: late research, limited):**
+- A late research line, *Severance*, cuts a captured Whisperer off from the web without killing it.
+- A **freed client**:
+  - Gives intel: Concord plans, and the location of a nest or alien base.
+  - Tells the story of its lost world, in encyclopedia entries and short interludes.
+  - One of them can stay on as a **non-combat advisor** at a Watch. The advisor gives a small research bonus and comments on new species.
+- **Limits:** freed clients never join combat squads. Freeing one costs a captive you could otherwise interrogate, so it is a trade-off. The horror stays; the Severance line adds a sliver of hope.
 
 ### 2.3 The seeding cycle drives the missions
 
@@ -236,7 +250,19 @@ This is the Concord's breeding cycle. It is **the signature horror**, and it dri
   - Stillness and cold disguise soldiers from it.
   - Thermal sensors reveal it.
 - **AI personality:** stalker. Approaches through hidden routes and strikes the most isolated soldier.
-- **Research unlocks:** Autopsy: Implant Mechanism, which leads to *Implant Extraction* surgery and, later, sealed armor.
+- **Research unlocks:** Autopsy: Implant Mechanism, which leads to *Implant Extraction* surgery and, later, sealed armor and the *Suppressant*.
+
+#### Carriers (decided)
+
+If extraction fails or is skipped, a researched **Suppressant** can keep an implanted soldier stable as a **Carrier** instead of losing them.
+
+- **Benefit, "Brood-sense":** the Carrier senses Brood units (Seeders, Drones, Matrons) within a short radius, even through walls. They show on the tracker with their identity, which is rare and valuable.
+- **Risk:**
+  - Each mission rolls an **emergence chance**, which is shown to the player and rises with every deployment.
+  - Bad signs appear in barks, portraits and the biomonitor as the chance climbs.
+  - If emergence happens mid-mission, the soldier is lost and a Drone appears beside the squad.
+- **The decision:** retire the Carrier (they live, off the roster, and can be visited in the Infirmary), keep deploying them, or schedule late surgery, which has a lower survival chance than early surgery.
+- **Drawbacks:** Carriers are unsettling to their squadmates (a small morale penalty when adjacent) and are prime targets for Matrons.
 
 #### Drone
 
@@ -392,6 +418,8 @@ The Bloom grows these **bio-mechanical weapons** around organic cores. They are 
 - **AI personality:** puppeteer. Stays back, controls the battlefield, and turns your strongest soldiers against you.
 - **Research unlocks:**
   - Interrogating a captured Hierarch confirms the **seed-vessel location** (SPEC §3.6) and unlocks advanced implants.
+  - **The capture (decided: one story mission).** Once the prerequisites are met (Web Decoder, a Matron killed or captured, and psi implants), intel points to a Hierarch visiting a converted zone. The capture mission is a dedicated, telegraphed ambush.
+  - If the mission fails, it **can be retried**, but each retry costs time while the Bloom advances. The gate is hard but never a grind of random hunts.
   - Autopsy: Crystal Exoskeleton, which leads to psi shielding.
 - **First appearance:** late Act 3 (glimpsed), Act 4–5 (combat).
 
@@ -473,8 +501,15 @@ Rules for the Mission Generator. It reads these from data; they are not hard-cod
 
 ## 8. Open questions
 
-1. **Can clients be freed?** A late research line could cut Whisperers off from the web, making them neutral or even allies. Is that a satisfying twist or too much?
-2. **Human-origin reveal timing:** the Veneer autopsy in Act 2, or held for the Meridian reveal in Act 3?
-3. **Implanted Vigil soldiers late in the campaign:** if extraction fails, can the soldier be kept alive as a "carrier" with unique abilities but a ticking risk?
-4. **How hard should a Hierarch capture be?** It is the endgame gate, but it shouldn't become a grind.
-5. **Alien names:** keep the descriptive names (Whisperer, Drifter), or switch to invented proper names with descriptive nicknames used by Vigil soldiers?
+All five original questions are decided:
+
+1. ~~Freeing clients~~: late research, limited, with non-combat advisors only (§2.2).
+2. ~~Human-origin reveal~~: hinted in Act 2, confirmed in Act 3 (§2.2).
+3. ~~Carriers~~: yes, with a Suppressant and a rising emergence risk (§3.5).
+4. ~~Hierarch capture~~: one retryable story mission (§3.9).
+5. ~~Naming~~: soldier slang in the UI, true names revealed by research (header).
+
+New questions:
+
+6. **The true names and histories** of the three client species: write them now, or during content production?
+7. **Freed-client advisor:** a single fixed character, or whichever client you free first?

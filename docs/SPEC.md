@@ -823,3 +823,8 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D23 | **Working title: *Deep Vigil*.** The player's force is **Vigil**: soldiers are *Vigilants*, bases are *Watches*, the callsign is *Vigil Actual* | 2026-12-11 | A quick web check found no game conflicts; a formal trademark search is still needed before release |
 | D24 | **Licensing:** `docs/` under CC BY-NC 4.0; code, art, audio and branding all rights reserved, which keeps a commercial Steam release open | 2026-12-11 | Contributions from others would need a rights assignment or a contributor agreement |
 | D25 | **Alien ecology:** the Bloom is the real organism; species are Gardeners, Brood, Clients, grown war-forms, converts and flora; Veneers are grown from human stock (ALIENS.md) | 2026-12-11 | Draft for review; open questions in ALIENS.md §8 |
+| D26 | **Freeing clients:** the late *Severance* research frees captured Whisperers for intel, lore and a non-combat advisor; freed clients never join squads (ALIENS §2.2) | 2026-12-11 | |
+| D27 | **Veneer human origin:** hinted by the Act 2 autopsy, confirmed at the Act 3 Meridian black site (ALIENS §2.2) | 2026-12-11 | |
+| D28 | **Carriers:** a Suppressant keeps implanted soldiers stable, with Brood-sense and a visible emergence risk that rises each mission (ALIENS §3.5) | 2026-12-11 | |
+| D29 | **Hierarch capture** is one telegraphed, retryable story mission; each retry costs time as the Bloom advances (ALIENS §3.9) | 2026-12-11 | |
+| D30 | **Alien naming:** soldier slang in barks and the UI; true names and histories revealed by research (ALIENS header) | 2026-12-11 | |
