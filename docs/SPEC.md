@@ -1,6 +1,6 @@
 # Planetary Defense: High-Level Game Spec
 
-> **Status:** Draft v0.1, for review and iteration.
+> **Status:** Draft v0.2, for review and iteration. Decisions so far are in §14.
 > **Working title:** *Planetary Defense*. Every name in this document (organization, aliens, craft, technology) is a placeholder.
 > **Research behind this spec:**
 > - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
@@ -162,7 +162,34 @@ Field (turn-based tactical)  ──────────┘
 - It has the readability of a small integer budget with visible rings.
 - Firing does **not** end the turn automatically. The 4-pip budget limits shoot-and-scoot naturally.
 
-This is a key decision and goes to playtest early. The fallback is two Firaxis-style actions plus free micro-actions.
+**Status: adopted, pending the tactical prototype playtest** (see §14). The fallback is two Firaxis-style actions plus free micro-actions.
+
+#### 5.1.1 How experience improves a soldier
+
+Every soldier gets the same **4 pips**. Experience makes each pip *worth more*, so the budget stays readable and a veteran still feels far better than a rookie. Stats grow with use (§6.2); this table is what each stat buys inside a turn.
+
+| Stat | What it changes in a turn | Rookie → veteran (approximate, to be tuned) |
+|---|---|---|
+| **Mobility** | Tiles per movement band, so the rings visibly get bigger | 4 → 6 tiles per pip |
+| **Aim** | Base hit chance for every shot mode | ~55% → ~90% base |
+| **Reactions** | Who wins an interrupt when an enemy moves into view (the original's initiative contest), and the aim penalty on reaction shots | Rookies are often beaten to the shot; veterans usually fire first, with a smaller penalty |
+| **Strength** | Weight carried before encumbrance shrinks the movement bands; throwing range | Light kit only → heavy weapon plus a full belt |
+| **Throwing** | Grenade accuracy and how far grenades scatter | Wide scatter → near-pinpoint |
+| **Health** | Hit points and the bleed-out window | — |
+| **Resolve** | Morale loss taken, panic chance, resistance to psionics | Breaks at the first horror → steady under mind-control attempts |
+
+Rank abilities layer pip-economy perks on top of these stats. A few examples:
+
+- **Quick Hands:** one free reload per turn.
+- **Steady Aim:** a Marksman's aimed shot costs 1 pip.
+- **Veteran's Tempo:** once per mission, +1 pip for one turn.
+- **Hair Trigger:** an overwatch pip can fire an aimed shot instead of a snap shot.
+
+Three guardrails keep veterans precious without making rookies useless:
+
+- Stats have **caps** with diminishing returns.
+- **Fatigue and trauma** (§6.4) stop you fielding the same A-team every mission.
+- The **4-pip ceiling** never grows permanently. Only temporary boosts go above it.
 
 ### 5.2 Cover, sight and fog of war
 
@@ -185,7 +212,23 @@ This is a key decision and goes to playtest early. The fallback is two Firaxis-s
 
 ### 5.3 Enemy awareness (instead of Firaxis "pods")
 
-The aliens are simulated, not scripted to wait. Each alien moves through awareness states:
+The aliens are simulated, not scripted to wait.
+
+**Aliens see the way soldiers do.** They use the same line-of-sight calculation as your squad, through the same windows, doorways and holes you blast. Each species has its own senses:
+
+- **Vision range and lighting:** some species see only by light, like humans. Others see in the dark, so darkness protects you from some aliens and not others.
+- **Thermal sight:** sees through smoke and spots warm bodies even when they stand still. Shrouds have it.
+- **Hearing:** some species are nearly blind but hear well. They react to noise radius and footsteps.
+- **Psionic sense:** late-game species detect soldiers with high Psi Potential through walls, at short range.
+- **Shared sight:** Whisperers share vision with each other, but only with other Whisperers in range.
+
+An alien knows **only what it has personally seen, heard or been told** by a linked ally. It remembers your last known position and searches from there. The AI never reads the true map state (see the Tactical AI contract in §10.3). Its senses are recorded in the encyclopedia once researched.
+
+For readability:
+- When you can see an alien and know its species, the **tiles it can see are shown**: a sight cone tinted by its sense type.
+- Tiles where your soldier would be **heard** at the noise of their next action are marked as well.
+
+Each alien moves through awareness states:
 
 - **Unaware:** patrolling or performing its mission task.
 - **Suspicious:** heard noise, saw a light or a body. It investigates.
@@ -455,7 +498,7 @@ Other mechanics that echo the Chryssalid cascade: **cocooned civilians** on maps
 | Load times | Mission load ≤ 5 s; save/load ≤ 2 s |
 | AI turn duration | ≤ 3 s of thinking per alien turn, with an option to skip alien moves you can't see |
 
-- **Platforms:** macOS (Apple Silicon) first, then Windows and Linux. Steam Deck as a stretch goal.
+- **Platforms:** macOS and Windows are both **first-class launch platforms**, built and tested from the same project. Linux comes with them almost for free from Godot. Steam Deck is a stretch goal.
 
 ### 10.2 Engine recommendation
 
@@ -485,6 +528,33 @@ The tactical simulation is **deterministic and separate from presentation**. Tha
 | **Presentation** (rendering, audio, UI) | Tactical or Campaign state (read-only) and the event stream | Player intents (commands) only | Game state directly; it never mutates the sim |
 | **Persistence** | Campaign and tactical state | Save files (versioned, human-readable data) | Gameplay logic |
 | **Data/Mod Layer** | Data files (units, weapons, research, parcels) | Loaded, validated definitions | Runtime state |
+
+- **Cross-platform rule:** no platform-specific code in gameplay. Anything that differs by platform (file paths, window and display handling, input glyphs) lives in a thin platform layer under Presentation and Persistence.
+
+### 10.4 Distribution, installation and running
+
+Goal: **download, double-click, play** on both Mac and PC. No installers to configure, no runtimes to install, no command line.
+
+| | macOS | Windows |
+|---|---|---|
+| **Build** | One "Universal" `.app` that runs natively on Apple Silicon and Intel | A single `.exe` with the game data embedded, 64-bit |
+| **Package** | `.dmg` (drag to Applications) or `.zip` | `.zip` (unzip and run); an optional installer later |
+| **Trust prompts** | Code-signed with an Apple Developer ID and **notarized**, so macOS opens it without "unidentified developer" warnings | Code-signed, so Windows SmartScreen doesn't show its "unknown publisher" warning |
+| **Graphics** | Godot's native Metal backend on Apple Silicon (verify the version during the prototype) | Vulkan or Direct3D 12, with Godot's OpenGL "Compatibility" renderer as a fallback for old GPUs |
+| **Saves and settings** | `~/Library/Application Support/PlanetaryDefense/` | `%APPDATA%\PlanetaryDefense\` |
+
+- **Saves work on both platforms.** A campaign saved on a Mac loads on a PC, and the reverse.
+- **Cloud saves** come through Steam Cloud if we ship on Steam.
+- **Storefronts:** Steam is the best fit, since it handles install, updates and cloud saves on both platforms. itch.io works too, with or without its app. A direct download from GitHub Releases works for testers.
+- **Automated builds:** a GitHub Actions workflow exports Mac and Windows builds on every tagged version, so both platforms are always built from the same commit. Mac signing and notarization run in that pipeline.
+- **Costs to plan for:**
+  - Apple Developer Program membership, needed to notarize.
+  - A Windows code-signing certificate or signing service.
+  - Until we have both, testers will need to approve the app once by hand: right-click → Open on Mac, "More info → Run anyway" on Windows.
+- **First launch:**
+  - Detect the GPU and pick a quality preset automatically.
+  - Run in a window at the display's native scale, with fullscreen one keypress away.
+  - No launcher, and no account required.
 
 - **Determinism:** the tactical sim uses a seeded RNG stored in the save, plus a command log. Rewind replays the log up to N−1. Rewinding cannot be used to re-roll an outcome unless an explicit option allows it.
 - **Data-driven content:** all units, weapons, research, facilities and parcels are defined in data files from day one. That supports balancing, modding and translation.
@@ -526,7 +596,7 @@ The tactical simulation is **deterministic and separate from presentation**. Tha
 
 ## 13. Open questions for review
 
-1. **Action system:** 4 Action Pips (recommended) or a pure two-action system? This is the biggest feel decision.
+1. ~~**Action system**~~: decided, 4 Action Pips (see §14).
 2. **Squad size:** start at 4 and grow to 8 (recommended), up to 10 or more like the original, or a fixed 6?
 3. **Campaign start:** start with a single base, with a choice of starting region and its bonus (recommended)? Or begin after the aliens have already won, XCOM 2 style?
 4. **Mid-campaign revelation:** (a) contractor betrayal, (b) refugee aliens, or (c) ancient buried seed-machines?
@@ -534,6 +604,20 @@ The tactical simulation is **deterministic and separate from presentation**. Tha
 6. **Psionics:** keep the original's psionic arc, or reframe psionics as technology through Hierarch implants?
 7. **Ground vehicles and mechs:** in for launch, or a stretch goal?
 8. **Air combat depth:** the proposed range-band minigame, or a simpler command-and-auto-resolve?
-9. **Engine:** Godot 4 (recommended), or something else you prefer working in?
-10. **Name and identity:** the final title, the force's name, insignia and slang. Run a trademark check before any public release.
+9. ~~**Engine**~~: decided, Godot 4, with Mac and PC as first-class platforms (see §14).
+10. **Name and identity:** the final title, the force's name, insignia and slang. Run a trademark check before any public release. Never use "Space Marine" as an in-game unit or faction name: Games Workshop's registration covers games (see the film/TV research notes). We use the phrase in these documents only to describe the genre.
 11. **Repository licensing:** the repo is public, but no license has been chosen yet. Options: all rights reserved (the current default), CC BY-NC for documents, or an open-source license for code.
+
+---
+
+## 14. Decisions log
+
+| # | Decision | Date | Notes |
+|---|---|---|---|
+| D1 | **4 Action Pips** per soldier; experience makes each pip worth more but never adds permanent pips (§5.1, §5.1.1) | 2026-12-11 | Confirm in the tactical prototype; the fallback is two actions |
+| D2 | **Honest odds:** the hit chance shown is the real chance; missed shots are physical; luck smoothing is an optional, named setting | 2026-12-11 | |
+| D3 | **Simulated alien awareness:** shared line-of-sight rules, per-species senses, AI limited to what it perceives, no pod scamper (§5.3) | 2026-12-11 | |
+| D4 | **Soft mission pressure, no last-alien hunts** (§5.7) | 2026-12-11 | |
+| D5 | **Implantation** is the signature moral-distress mechanic (§7) | 2026-12-11 | |
+| D6 | **One doom clock (the Bloom)**, plus defection and win-back for nations (§8.5, §8.6) | 2026-12-11 | |
+| D7 | **Godot 4**, with macOS and Windows as first-class platforms and download-and-play distribution (§10.2, §10.4) | 2026-12-11 | |
