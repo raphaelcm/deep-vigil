@@ -439,7 +439,7 @@ Rules:
 | **Technician** | Gear specialist | **Sentry guns** (with ammo counters), drones, hacking, tracker upgrades |
 | **Psi Operative** (late) | Psionic | Created by **surgically implanting alien psi tissue**, not by innate talent (see below) |
 
-Body augmentation (a powered-armor frame, gene therapy, cybernetics) comes from research and is an **irreversible** choice that changes the soldier.
+Body augmentation comes from research and is an **irreversible** choice that changes the soldier. Each soldier gets **one augment path**: gene therapy, cybernetics, *or* a psi implant (D32, RESEARCH §4.3). Powered frames are armor, not augments.
 
 #### 6.3.1 Psionics through alien implants (decided)
 
