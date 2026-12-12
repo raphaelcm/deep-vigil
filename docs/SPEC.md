@@ -1,6 +1,6 @@
 # Planetary Defense: High-Level Game Spec
 
-> **Status:** Draft v0.2, for review and iteration. Decisions so far are in §14.
+> **Status:** Draft v0.3, for review and iteration. Decisions so far are in §14.
 > **Working title:** *Planetary Defense*. Every name in this document (organization, aliens, craft, technology) is a placeholder.
 > **Research behind this spec:**
 > - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
@@ -99,20 +99,65 @@ Five acts. The pacing is driven by player progress and alien escalation, not by 
 2. **Open War:** terror attacks on cities, nations wavering, the first captures and autopsies.
 3. **The Bloom:** nests appear and infestation spreads. Infiltrators are discovered. **Mid-campaign revelation** (see below).
 4. **Counteroffensive:** captured technology pays off, and the player raids nests and alien bases.
-5. **The Source:** an assault on the seeding vessel or controlling node. It is a point of no return, with a sacrifice.
+5. **The Source:** an assault on the **seed-vessel buried beneath the Antarctic ice** (see §3.6). It is a point of no return, with a sacrifice.
 
-**Candidate revelations** (decision needed, see §13):
-- (a) A powerful contractor that funds the Directorate has been trading with the Concord for technology.
-- (b) The ruling caste are themselves refugees fleeing something worse.
-- (c) The aliens have been here for millennia, and buried seed-machines are now waking up.
+### 3.4 Tone: full horror lean (decided)
 
-**Recommendation:** (a) as the main twist, with (c) as late-game texture.
+**Intensity and touchstones**
+- The tone aims at the intensity of *The Thing*, *Dead Space* and *Alien*.
+- Visible body horror, paranoia, and harsh outcomes that stay with you.
+- Expect a Mature (M) or PEGI 18 rating.
 
-### 3.4 Tone
+**The horror is systemic.** It should come out of mechanics and consequences, not only from gore effects:
+- Implantation countdowns.
+- Converted civilians you recognize from earlier missions.
+- Infiltrators hiding inside your own roster.
+- Soldiers coming home changed.
 
-- *Aliens*-style grunt banter and bravado that cracks under pressure.
-- *Starship Troopers*-style propaganda newsreels between months, as dark irony, built cheaply from text and stills.
-- Body horror used sparingly and with meaning, not as gore for its own sake.
+**Relief valves keep the game fun, not miserable**
+- *Aliens*-style grunt banter and gallows humor that cracks under pressure.
+- *Starship Troopers*-style propaganda newsreels between months, delivered as dark irony and built cheaply from text and stills.
+
+**Accessibility still applies (§2)**
+- A **reduced-gore** setting changes only the presentation: dismemberment, emergence scenes and corpse detail. Mechanics and story are unchanged.
+- A content warning appears at first launch.
+
+### 3.5 The revelation: human betrayal (decided)
+
+**The secret.** **Meridian Consolidated** (placeholder) is the defense and aerospace contractor that builds much of PDC's equipment and quietly bankrolls the Directorate. It made contact with the Concord **years before the invasion**. Since then it has traded human test subjects, sensor blind spots and political access for alien technology. The "accords" that defecting nations sign (§8.5) are brokered by Meridian.
+
+**Act 1–2: foreshadowing the player can notice in hindsight**
+- The Directorate's mission briefings come with **redacted** sections.
+- Salvage contracts require some recovered specimens to be shipped "for analysis" to Meridian facilities. Those specimens never come back.
+- Some abduction sites sit suspiciously near Meridian property.
+- Meridian-built equipment is a little *too* good against certain aliens.
+- A soldier who fought at a particular site files an unusual after-action report and is later reassigned out of PDC. (They turn up again in Act 3.)
+
+**Act 3: the reveal.** A captured Whisperer leader, or an infiltrator exposed inside PDC, leads to a Meridian black site. In the reveal mission, humans and aliens are working side by side. Afterward the player makes a **strategic choice**:
+- **Expose Meridian publicly.**
+  - Global Confidence takes a sharp hit, and Meridian-aligned nations become hostile.
+  - PDC loses Meridian's funding and suppliers. Meridian-built gear can no longer be bought.
+  - In return, accords become easier to break and defected nations easier to win back.
+- **Use it quietly.**
+  - Blackmail Meridian into keeping the money and gear flowing.
+  - The Concord learns everything Meridian learns, so alien countermoves sharpen.
+  - Late in the campaign Meridian betrays PDC anyway, at the worst possible moment.
+
+**After the reveal: a human enemy faction.** Meridian's private security forces, augmented with alien tech, become a third combatant. They bring new mission types: raids on Meridian facilities, recovering stolen soldiers, and Meridian strike teams sabotaging your bases. They also fight on some alien missions, where they target *both* sides.
+
+**Late-game texture (the ancient seed-machines).** The Antarctic vessel has been under the ice for a very long time. Meridian didn't *make* first contact; it *woke something up*.
+
+### 3.6 Endgame: the seed-vessel under the ice (decided)
+
+- **How the player finds it:** the trail of live captures (the original's capture gates) leads to the source. The Bloom on the globe visibly spreads outward from Antarctica, and interrogating a captured Hierarch confirms the location.
+- **The final operation is a multi-stage descent**, with each stage its own mission:
+  1. Take a surface staging area: an abandoned research station, in deliberate homage to *The Thing* (isolation, a whiteout storm, a paranoia event).
+  2. Breach the ice shafts.
+  3. Push through the vessel's living, mutated interior.
+  4. Reach the core, where the Hierarchs and the Matron of Matrons wait.
+- **Squad rules for the descent:** wounded soldiers can't be swapped out between stages, and fatigue carries over from one stage to the next.
+- **Psi-implanted soldiers** are both the key and a liability inside the vessel (see §6.3).
+
 
 ---
 
@@ -219,7 +264,7 @@ The aliens are simulated, not scripted to wait.
 - **Vision range and lighting:** some species see only by light, like humans. Others see in the dark, so darkness protects you from some aliens and not others.
 - **Thermal sight:** sees through smoke and spots warm bodies even when they stand still. Shrouds have it.
 - **Hearing:** some species are nearly blind but hear well. They react to noise radius and footsteps.
-- **Psionic sense:** late-game species detect soldiers with high Psi Potential through walls, at short range.
+- **Psionic sense:** late-game species detect **psi-implanted soldiers** through walls, and from farther away the stronger the implant.
 - **Shared sight:** Whisperers share vision with each other, but only with other Whisperers in range.
 
 An alien knows **only what it has personally seen, heard or been told** by a linked ally. It remembers your last known position and searches from there. The AI never reads the true map state (see the Tactical AI contract in §10.3). Its senses are recorded in the encyclopedia once researched.
@@ -305,7 +350,7 @@ Rules:
 - **Stats:**
   - Health, Aim, Reactions, Mobility, Strength (carrying capacity), Throwing.
   - **Resolve** (bravery and morale resistance).
-  - **Psi Potential** (hidden until tested).
+  - **Psi Compatibility** (hidden until a research scan reveals it; decides whether a soldier can safely take a psi implant, §6.3).
 
 ### 6.3 Classes (placeholder names)
 
@@ -317,9 +362,26 @@ Rules:
 | **Marksman** | Overwatch at long range | Rifle that can use a squadmate's sight line, called shots at limbs and weak points |
 | **Corpsman** | Medic and morale | Stabilize, triage, combat stims, calm (reduces panic) |
 | **Technician** | Gear specialist | **Sentry guns** (with ammo counters), drones, hacking, tracker upgrades |
-| **Psi Operative** (late) | Psionic | Unlocked by research. Tested soldiers can transfer into it |
+| **Psi Operative** (late) | Psionic | Created by **surgically implanting alien psi tissue**, not by innate talent (see below) |
 
 Body augmentation (a powered-armor frame, gene therapy, cybernetics) comes from research and is an **irreversible** choice that changes the soldier.
+
+#### 6.3.1 Psionics through alien implants (decided)
+
+Humans have no natural psionic powers. Psionics is **alien technology**: tissue cultured from captured Hierarchs and Whisperer leaders is grafted into a volunteer's brainstem.
+
+- **How it unlocks:**
+  1. Capture the right aliens.
+  2. Research the implant.
+  3. Scan soldiers to reveal their Psi Compatibility.
+  4. Perform surgery at the Medical Bay. This replaces the original game's Psi Lab.
+- **The procedure is permanent.** The soldier changes class to Psi Operative and keeps their stats.
+- **Risks** (the "interface cost", §8.4):
+  - **Rejection:** soldiers with low compatibility can suffer trauma, lose stats, or die on the operating table. The odds are shown before you commit.
+  - **Being heard:** aliens with a psionic sense detect an implanted soldier at a greater range (§5.3). The power makes them easier to find.
+  - **Bleed-through:** implanted soldiers sometimes receive alien visions. These are intel events that reveal Concord plans, with a small trauma risk each time.
+- **Abilities** (placeholders): Dampen (shields nearby allies from panic and mind control), Read (reveals the awareness state of nearby aliens), Lash (psionic stun, good for captures), and, later, Dominate (mind control, with a chance of backlash).
+- **The endgame twist:** inside the seed-vessel (§3.6), the Hierarchs can reach *through* the implants. Implanted soldiers are both the only way to open the vessel's psionic locks and the soldiers most at risk of being turned.
 
 ### 6.4 Fatigue, wounds, morale and trauma
 
@@ -368,6 +430,15 @@ Each species is designed from its ecology: role in the hive, reproduction, and h
   - Evacuate in time and spend expensive surgery at a Medical Bay. The soldier is out for weeks and may come back with trauma.
   - If no surgery is available, choose to quarantine the soldier or take a mercy option.
 - **Leaving an implanted soldier behind** produces a Drone that later appears in an infested region.
+- **Incubation is visible.** As the countdown runs, the soldier's portrait, barks and biomonitor trace change. Late stages cause stat penalties and panic in the soldier's squadmates.
+- **If the countdown runs out**, whether in the barracks or on a mission, the emergence is a *scene*. On a mission it spawns a Drone next to the squad. In the barracks it triggers an emergency containment event at the base.
+
+**Paranoia: infiltration of your own roster** (a nod to *The Thing*):
+- Once Veneers appear, **some new recruits, rescued soldiers and returning captives may be infiltrators.**
+- **Screening:** research unlocks screening, but scans are slow and expensive. Screening everyone strains your budget and Medical Bay capacity.
+- **Undetected infiltrators** can reveal themselves mid-mission at the worst moment, sabotage the base, or leak intel that sharpens alien countermoves.
+- **A set-piece event** forces a tense screening of the whole barracks at once. It plays out as a sequence of reveals.
+- **Fairness rule:** signs are always present for a player who pays attention, so infiltration is never a coin flip. Examples: odd barks, a biomonitor trace slightly off, and stats that never change with use.
 
 Other mechanics that echo the Chryssalid cascade: **cocooned civilians** on maps can be cut free during the mission. Wait too long and they become Husks.
 
@@ -408,7 +479,7 @@ Other mechanics that echo the Chryssalid cascade: **cocooned civilians** on maps
 - **Adjacency bonuses** (from Firaxis): labs next to labs, workshops next to workshops, and generators powering their neighbors.
 - **Power** is a constraint.
 - **Multiple bases:** build more bases for coverage and specialization. More bases means more upkeep and more targets for alien retaliation.
-- **Facilities** (placeholders): Hangar, Barracks, Laboratory, Workshop, Medical Bay (healing, surgery, therapy), Containment (live captures), Sensor Array, Generator, Training Range, Psi Lab, Defense Battery, and later shields.
+- **Facilities** (placeholders): Hangar, Barracks, Laboratory, Workshop, Medical Bay (healing, surgery, therapy, psi implants), Containment (live captures), Sensor Array, Generator, Training Range, Defense Battery, and later shields.
 - **Base defense:** a full tactical mission fought on your base.
   - Defense batteries weaken the attackers before they land.
   - Sentry guns, barricades and a last stand at the hangar (borrowed from *Aliens*).
@@ -599,14 +670,16 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 1. ~~**Action system**~~: decided, 4 Action Pips (see §14).
 2. **Squad size:** start at 4 and grow to 8 (recommended), up to 10 or more like the original, or a fixed 6?
 3. **Campaign start:** start with a single base, with a choice of starting region and its bonus (recommended)? Or begin after the aliens have already won, XCOM 2 style?
-4. **Mid-campaign revelation:** (a) contractor betrayal, (b) refugee aliens, or (c) ancient buried seed-machines?
-5. **Tone:** how dark should it go? Body horror is meaningful but restrained (recommended), versus a stronger horror lean.
-6. **Psionics:** keep the original's psionic arc, or reframe psionics as technology through Hierarch implants?
+4. ~~**Mid-campaign revelation**~~: decided, human betrayal by Meridian (see §3.5).
+5. ~~**Tone**~~: decided, a full horror lean (see §3.4).
+6. ~~**Psionics**~~: decided, alien implants (see §6.3.1).
 7. **Ground vehicles and mechs:** in for launch, or a stretch goal?
 8. **Air combat depth:** the proposed range-band minigame, or a simpler command-and-auto-resolve?
 9. ~~**Engine**~~: decided, Godot 4, with Mac and PC as first-class platforms (see §14).
 10. **Name and identity:** the final title, the force's name, insignia and slang. Run a trademark check before any public release. Never use "Space Marine" as an in-game unit or faction name: Games Workshop's registration covers games (see the film/TV research notes). We use the phrase in these documents only to describe the genre.
 11. **Repository licensing:** the repo is public, but no license has been chosen yet. Options: all rights reserved (the current default), CC BY-NC for documents, or an open-source license for code.
+12. **Meridian choice balance:** should "expose" and "use quietly" be roughly equal in strength, or should one be the harder path that pays off more?
+13. **Meridian human faction:** a full combatant faction with its own units and missions, or limited to occasional appearances?
 
 ---
 
@@ -621,3 +694,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D5 | **Implantation** is the signature moral-distress mechanic (§7) | 2026-12-11 | |
 | D6 | **One doom clock (the Bloom)**, plus defection and win-back for nations (§8.5, §8.6) | 2026-12-11 | |
 | D7 | **Godot 4**, with macOS and Windows as first-class platforms and download-and-play distribution (§10.2, §10.4) | 2026-12-11 | |
+| D8 | **Mid-campaign revelation:** Meridian, a defense contractor, has secretly traded with the Concord; the player chooses to expose it or use it quietly; Meridian forces become a human enemy faction (§3.5) | 2026-12-11 | Ancient seed-machines kept as late-game texture |
+| D9 | **Full horror lean**, with systemic horror, humor as relief, and a reduced-gore option that changes presentation only (§3.4) | 2026-12-11 | Expect an M / PEGI 18 rating |
+| D10 | **Psionics through alien implants**, with rejection, detection and bleed-through risks; no Psi Lab (§6.3.1) | 2026-12-11 | |
+| D11 | **Endgame:** a multi-stage descent into a seed-vessel beneath the Antarctic ice (§3.6) | 2026-12-11 | |
