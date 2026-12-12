@@ -1,6 +1,6 @@
 # Planetary Defense: High-Level Game Spec
 
-> **Status:** Draft v0.5, for review and iteration. Decisions so far are in §14.
+> **Status:** Draft v0.6, for review and iteration. Decisions so far are in §14.
 > **Working title:** *Planetary Defense*. Every name in this document (organization, aliens, craft, technology) is a placeholder.
 > **Research behind this spec:**
 > - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
@@ -143,7 +143,35 @@ Five acts. The pacing is driven by player progress and alien escalation, not by 
   - The Concord learns everything Meridian learns, so alien countermoves sharpen.
   - Late in the campaign Meridian betrays PDC anyway, at the worst possible moment.
 
-**After the reveal: a human enemy faction.** Meridian's private security forces, augmented with alien tech, become a third combatant. They bring new mission types: raids on Meridian facilities, recovering stolen soldiers, and Meridian strike teams sabotaging your bases. They also fight on some alien missions, where they target *both* sides.
+**Balancing the two paths (decided: different paths, both winnable).** Neither choice is "correct". Each produces a different campaign:
+
+| | Expose publicly | Use it quietly |
+|---|---|---|
+| Short term | Harder: funding drops, Meridian gear and suppliers are lost, Meridian-aligned nations turn hostile | Easier: money and Meridian gear keep flowing |
+| Mid and late game | Steadier: accords break more easily, nations are easier to win back, Meridian fights you in the open | Riskier over time: every Meridian leak sharpens alien countermoves, and a betrayal is guaranteed (the player doesn't know when) |
+| What you're managing | A recovery from a hard hit | A tightrope of leaks and how far you trust Meridian |
+| Ending influence | See §3.7 | See §3.7 |
+
+Tuning target: in playtests, both paths should produce similar win rates on the same difficulty.
+
+**After the reveal: Meridian becomes a full human enemy faction (decided).** Meridian's private forces, augmented with alien tech, become a full third faction in the mid and late game.
+
+On the **"expose"** path, Meridian fights you openly from the reveal onward. On the **"use quietly"** path, the faction is used against the aliens until the betrayal, then turns on you.
+
+- **Units** (placeholders):
+  - **Security Troopers:** disciplined human soldiers who use cover and grenades like your own squad.
+  - **Augments:** operatives with alien grafts and early psi implants. They mirror your Psi Operatives.
+  - **Combat drones and hunter-killer robots.**
+  - **Handlers:** Meridian officers who control captured, leashed aliens.
+- **Tactical difference:** human enemies use the same morale and panic rules as your soldiers. They can be broken, they surrender, and they can be captured for interrogation, so fighting them is a different puzzle from fighting aliens.
+- **Mission types:**
+  - Black-site raids.
+  - Rescuing abducted or "reassigned" soldiers.
+  - Recovering stolen alien tech.
+  - Stopping sabotage at your bases.
+  - Exposing accords to win back nations that defected.
+  - **Three-way fights** on some alien missions, where Meridian targets both sides and the player can exploit the chaos.
+- **Strategy-layer presence:** Meridian actions appear on the globe next to alien countermoves: leaks, sabotage, buying off nations. Its activity is tied to the Bloom meter: Meridian feeds the Concord, so hurting Meridian slows the Bloom.
 
 **Late-game texture (the ancient seed-machines).** The Antarctic vessel has been under the ice for a very long time. Meridian didn't *make* first contact; it *woke something up*.
 
@@ -158,6 +186,20 @@ Five acts. The pacing is driven by player progress and alien escalation, not by 
 - **Squad rules for the descent:** wounded soldiers can't be swapped out between stages, and fatigue carries over from one stage to the next.
 - **Psi-implanted soldiers** are both the key and a liability inside the vessel (see §6.3).
 
+### 3.7 Endings (decided: variants)
+
+Every campaign ends with the same Antarctic descent (§3.6). The **epilogue** depends on three things:
+1. **The Meridian path:**
+   - **Exposed:** a public reckoning and an Earth that united around PDC.
+   - **Used quietly:** a victory built on secrets, with Meridian's fate depending on how the betrayal played out.
+2. **How many nations you held or won back:** a united coalition, a fractured world, or Pyrrhic survival.
+3. **Who survived:** which of your veterans, pilots and bonded pairs made it out.
+
+**Presentation:**
+- A propaganda **newsreel epilogue**, honest or spun depending on the path.
+- A **memorial roll call** of everyone lost across the campaign.
+- Short end cards for surviving veterans, built from their traits, scars and bonds.
+- A defeat at the vessel gets its own bleak epilogue rather than a plain game-over screen.
 
 ---
 
@@ -745,8 +787,8 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 9. ~~**Engine**~~: decided, Godot 4, with Mac and PC as first-class platforms (see §14).
 10. **Name and identity:** the final title, the force's name, insignia and slang. Run a trademark check before any public release. Never use "Space Marine" as an in-game unit or faction name: Games Workshop's registration covers games (see the film/TV research notes). We use the phrase in these documents only to describe the genre.
 11. **Repository licensing:** the repo is public, but no license has been chosen yet. Options: all rights reserved (the current default), CC BY-NC for documents, or an open-source license for code.
-12. **Meridian choice balance:** should "expose" and "use quietly" be roughly equal in strength, or should one be the harder path that pays off more?
-13. **Meridian human faction:** a full combatant faction with its own units and missions, or limited to occasional appearances?
+12. ~~**Meridian choice balance**~~: decided, different paths that are both winnable (see §3.5).
+13. ~~**Meridian human faction**~~: decided, a full faction in the mid and late game (see §3.5).
 
 ---
 
@@ -773,3 +815,6 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D17 | **Air combat:** the range-band minigame with auto-resolve (§8.2) | 2026-12-11 | |
 | D18 | **Interceptors** have hardpoints and **named pilots** who gain experience, get wounded, die and are remembered (§8.2) | 2026-12-11 | |
 | D19 | **Dropship** gives limited support (flare, supply drop or gun run) and can be driven off by anti-air aliens (§5.7) | 2026-12-11 | |
+| D20 | **Meridian's two paths** are different and both winnable; tuned toward similar win rates (§3.5) | 2026-12-11 | |
+| D21 | **Meridian is a full human enemy faction** in the mid and late game, with its own units, missions and three-way fights (§3.5) | 2026-12-11 | |
+| D22 | **Ending variants** depend on the Meridian path, nations held or won back, and survivors; told through a newsreel epilogue and a memorial roll call (§3.7) | 2026-12-11 | |
