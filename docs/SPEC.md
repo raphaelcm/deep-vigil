@@ -1,6 +1,6 @@
 # Deep Vigil: High-Level Game Spec
 
-> **Status:** Draft v0.9, for review and iteration. Decisions so far are in §14.
+> **Status:** Draft v1.0, for review and iteration. Decisions so far are in §14.
 > **Working title:** *Deep Vigil* (formerly *Planetary Defense*). The player's force is **Vigil**. Other names (aliens, craft, technology, Meridian) are still placeholders.
 > **Research behind this spec:**
 > - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
@@ -789,7 +789,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 7. ~~**Ground vehicles and mechs**~~: decided, drones and tracked robots at launch, mechs as a stretch goal (see §6.6).
 8. ~~**Air combat depth**~~: decided, the range-band minigame with hardpoints and named pilots (see §8.2).
 9. ~~**Engine**~~: decided, Godot 4, with Mac and PC as first-class platforms (see §14).
-10. **Name and identity:** title (*Deep Vigil*) and force name (*Vigil*) decided (D23). Still open: insignia and slang. Run a trademark check before any public release. Never use "Space Marine" as an in-game unit or faction name: Games Workshop's registration covers games (see the film/TV research notes). We use the phrase in these documents only to describe the genre.
+10. ~~**Name and identity**~~: decided. Title *Deep Vigil*, force *Vigil* (D23). Insignia, ranks, slang and motto are in [IDENTITY.md](IDENTITY.md) (D35–D38). Run a formal trademark check before release. Never use "Space Marine" as an in-game unit or faction name: Games Workshop's registration covers games.
 11. ~~**Repository licensing**~~: decided, docs under CC BY-NC 4.0, everything else all rights reserved (see `LICENSE.md`).
 12. ~~**Meridian choice balance**~~: decided, different paths that are both winnable (see §3.5).
 13. ~~**Meridian human faction**~~: decided, a full faction in the mid and late game (see §3.5).
@@ -834,3 +834,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D32 | **One augment path per soldier:** gene therapy, cybernetics, *or* a psi implant (RESEARCH §4.3) | 2026-12-11 | |
 | D33 | **Five materials:** Credits, Alloy, Biomass, Cores, Psi tissue (RESEARCH §2.3) | 2026-12-11 | |
 | D34 | **Meridian catalog:** early T2 gear at a premium; it leaks loadouts on the quiet path (RESEARCH §2.3) | 2026-12-11 | |
+| D35 | **Insignia:** an open eye with Earth as the iris, in a hex shield; a closed-eye variant marks the fallen (IDENTITY §2) | 2026-12-11 | |
+| D36 | **Ranks:** familiar military ranks from Recruit to Major, plus earned Vigil titles (IDENTITY §3) | 2026-12-11 | |
+| D37 | **Slang tone:** grunt gallows humor, with barks in three stress tiers (IDENTITY §5–6) | 2026-12-11 | |
+| D38 | **Motto:** "Until the dark ends." (IDENTITY §1) | 2026-12-11 | |
