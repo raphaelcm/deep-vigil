@@ -598,6 +598,8 @@ Other mechanics that echo the Chryssalid cascade: **cocooned civilians** on maps
 
 ### 8.4 Research and engineering
 
+> **The full tech tree is in [RESEARCH.md](RESEARCH.md):** tracks, tiers, gates, materials, interface costs and pacing by act.
+
 - **Staff:** scientists and engineers, with Labs and Workshops limiting capacity.
 - **Tree shape:** conventional weapons, then **laser**-class, then **plasma**-class, then late exotic weapons. Armor goes from ballistic vests to composite plate, powered frames and late-game flight or cloaking suits. Medical research covers trauma kits, surgery, implant extraction, Husk reversal, stims and therapy. Vehicles: drones, then tracked robots and their heavy variant (§6.6). Mech frames are a stretch goal.
 - **Hard gates:**

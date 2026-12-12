@@ -18,6 +18,7 @@ Pre-production. There is no code yet. We are reviewing and iterating on the desi
 
 - [**High-level game spec**](docs/SPEC.md): start here.
 - [Alien roster and ecology](docs/ALIENS.md)
+- [Research and tech tree](docs/RESEARCH.md)
 - Research:
   - [X-COM: UFO Defense (1994)](docs/research/01-xcom-ufo-defense-1994.md)
   - [Firaxis XCOM / XCOM 2 (2012–2017)](docs/research/02-firaxis-xcom-2012-2017.md)
