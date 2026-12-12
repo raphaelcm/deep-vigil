@@ -25,3 +25,7 @@ Pre-production. There is no code yet. We are reviewing and iterating on the desi
 ## Note on originality
 
 This is an original game in the tactics genre, not a remake or clone. All names, creatures, art and story will be original. The research documents reference existing works only to analyze them.
+
+## License
+
+The design docs in `docs/` are licensed under [CC BY-NC 4.0](docs/LICENSE-CC-BY-NC-4.0.txt). Everything else (code, art, audio, name and branding) is all rights reserved. See [LICENSE.md](LICENSE.md).

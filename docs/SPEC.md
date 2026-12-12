@@ -1,6 +1,6 @@
 # Deep Vigil: High-Level Game Spec
 
-> **Status:** Draft v0.7, for review and iteration. Decisions so far are in §14.
+> **Status:** Draft v0.8, for review and iteration. Decisions so far are in §14.
 > **Working title:** *Deep Vigil* (formerly *Planetary Defense*). The player's force is **Vigil**. Other names (aliens, craft, technology, Meridian) are still placeholders.
 > **Research behind this spec:**
 > - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
@@ -786,7 +786,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 8. ~~**Air combat depth**~~: decided, the range-band minigame with hardpoints and named pilots (see §8.2).
 9. ~~**Engine**~~: decided, Godot 4, with Mac and PC as first-class platforms (see §14).
 10. **Name and identity:** title (*Deep Vigil*) and force name (*Vigil*) decided (D23). Still open: insignia and slang. Run a trademark check before any public release. Never use "Space Marine" as an in-game unit or faction name: Games Workshop's registration covers games (see the film/TV research notes). We use the phrase in these documents only to describe the genre.
-11. **Repository licensing:** the repo is public, but no license has been chosen yet. Options: all rights reserved (the current default), CC BY-NC for documents, or an open-source license for code.
+11. ~~**Repository licensing**~~: decided, docs under CC BY-NC 4.0, everything else all rights reserved (see `LICENSE.md`).
 12. ~~**Meridian choice balance**~~: decided, different paths that are both winnable (see §3.5).
 13. ~~**Meridian human faction**~~: decided, a full faction in the mid and late game (see §3.5).
 
@@ -819,3 +819,4 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D21 | **Meridian is a full human enemy faction** in the mid and late game, with its own units, missions and three-way fights (§3.5) | 2026-12-11 | |
 | D22 | **Ending variants** depend on the Meridian path, nations held or won back, and survivors; told through a newsreel epilogue and a memorial roll call (§3.7) | 2026-12-11 | |
 | D23 | **Working title: *Deep Vigil*.** The player's force is **Vigil**: soldiers are *Vigilants*, bases are *Watches*, the callsign is *Vigil Actual* | 2026-12-11 | A quick web check found no game conflicts; a formal trademark search is still needed before release |
+| D24 | **Licensing:** `docs/` under CC BY-NC 4.0; code, art, audio and branding all rights reserved, which keeps a commercial Steam release open | 2026-12-11 | Contributions from others would need a rights assignment or a contributor agreement |
