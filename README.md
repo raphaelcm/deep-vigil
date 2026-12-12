@@ -1,4 +1,6 @@
-# Planetary Defense (working title)
+# Deep Vigil (working title)
+
+*Formerly "Planetary Defense".*
 
 A single-player, turn-based alien-invasion strategy game, inspired by:
 

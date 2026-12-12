@@ -1,7 +1,7 @@
-# Planetary Defense: High-Level Game Spec
+# Deep Vigil: High-Level Game Spec
 
-> **Status:** Draft v0.6, for review and iteration. Decisions so far are in §14.
-> **Working title:** *Planetary Defense*. Every name in this document (organization, aliens, craft, technology) is a placeholder.
+> **Status:** Draft v0.7, for review and iteration. Decisions so far are in §14.
+> **Working title:** *Deep Vigil* (formerly *Planetary Defense*). The player's force is **Vigil**. Other names (aliens, craft, technology, Meridian) are still placeholders.
 > **Research behind this spec:**
 > - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
 > - [Firaxis XCOM / XCOM 2](research/02-firaxis-xcom-2012-2017.md)
@@ -77,7 +77,7 @@
 
 It is the near future, about 2040, in a used-future world with orbital industry already underway. Unexplained disappearances and "meteor" strikes rise sharply, and then a conventional military response to a landing site ends in a massacre on live broadcast. (This is the prologue mission. It draws on the beach-landing disaster in *Edge of Tomorrow* and the failed first contact in *Independence Day*.)
 
-From that wreckage a coalition of nations founds a small covert multinational force. Placeholder name: **Planetary Defense Command (PDC)**. It is funded by an oversight body, placeholder name **the Directorate**, and is equal parts elite unit and political scapegoat. (This draws on *UFO* (1970) and the original X-COM.)
+From that wreckage a coalition of nations founds a small covert multinational force. It is called **Vigil**. Its soldiers are *Vigilants*, its bases are *Watches*, and its command callsign is *Vigil Actual*. It is funded by an oversight body, placeholder name **the Directorate**, and is equal parts elite unit and political scapegoat. (This draws on *UFO* (1970) and the original X-COM.)
 
 ### 3.2 The enemy: "the Brood Concord" (placeholder)
 
@@ -124,24 +124,24 @@ Five acts. The pacing is driven by player progress and alien escalation, not by 
 
 ### 3.5 The revelation: human betrayal (decided)
 
-**The secret.** **Meridian Consolidated** (placeholder) is the defense and aerospace contractor that builds much of PDC's equipment and quietly bankrolls the Directorate. It made contact with the Concord **years before the invasion**. Since then it has traded human test subjects, sensor blind spots and political access for alien technology. The "accords" that defecting nations sign (§8.5) are brokered by Meridian.
+**The secret.** **Meridian Consolidated** (placeholder) is the defense and aerospace contractor that builds much of Vigil's equipment and quietly bankrolls the Directorate. It made contact with the Concord **years before the invasion**. Since then it has traded human test subjects, sensor blind spots and political access for alien technology. The "accords" that defecting nations sign (§8.5) are brokered by Meridian.
 
 **Act 1–2: foreshadowing the player can notice in hindsight**
 - The Directorate's mission briefings come with **redacted** sections.
 - Salvage contracts require some recovered specimens to be shipped "for analysis" to Meridian facilities. Those specimens never come back.
 - Some abduction sites sit suspiciously near Meridian property.
 - Meridian-built equipment is a little *too* good against certain aliens.
-- A soldier who fought at a particular site files an unusual after-action report and is later reassigned out of PDC. (They turn up again in Act 3.)
+- A soldier who fought at a particular site files an unusual after-action report and is later reassigned out of Vigil. (They turn up again in Act 3.)
 
-**Act 3: the reveal.** A captured Whisperer leader, or an infiltrator exposed inside PDC, leads to a Meridian black site. In the reveal mission, humans and aliens are working side by side. Afterward the player makes a **strategic choice**:
+**Act 3: the reveal.** A captured Whisperer leader, or an infiltrator exposed inside Vigil, leads to a Meridian black site. In the reveal mission, humans and aliens are working side by side. Afterward the player makes a **strategic choice**:
 - **Expose Meridian publicly.**
   - Global Confidence takes a sharp hit, and Meridian-aligned nations become hostile.
-  - PDC loses Meridian's funding and suppliers. Meridian-built gear can no longer be bought.
+  - Vigil loses Meridian's funding and suppliers. Meridian-built gear can no longer be bought.
   - In return, accords become easier to break and defected nations easier to win back.
 - **Use it quietly.**
   - Blackmail Meridian into keeping the money and gear flowing.
   - The Concord learns everything Meridian learns, so alien countermoves sharpen.
-  - Late in the campaign Meridian betrays PDC anyway, at the worst possible moment.
+  - Late in the campaign Meridian betrays Vigil anyway, at the worst possible moment.
 
 **Balancing the two paths (decided: different paths, both winnable).** Neither choice is "correct". Each produces a different campaign:
 
@@ -190,7 +190,7 @@ On the **"expose"** path, Meridian fights you openly from the reveal onward. On 
 
 Every campaign ends with the same Antarctic descent (§3.6). The **epilogue** depends on three things:
 1. **The Meridian path:**
-   - **Exposed:** a public reckoning and an Earth that united around PDC.
+   - **Exposed:** a public reckoning and an Earth that united around Vigil.
    - **Used quietly:** a victory built on secrets, with Meridian's fate depending on how the betrayal played out.
 2. **How many nations you held or won back:** a united coalition, a fractured world, or Pyrrhic survival.
 3. **Who survived:** which of your veterans, pilots and bonded pairs made it out.
@@ -229,9 +229,9 @@ Field (turn-based tactical)  ──────────┘
 - **Setup:** you command a squad of 4 regular-army soldiers sent to secure a "meteor" landing site at night. The mission is unwinnable, and that is the point.
 - **What it teaches:** movement, Action Pips, cover, overwatch and the motion tracker. Each lesson is placed in the mission where it is needed, not in a separate tutorial.
 - **What happens:** a Brood Drone moves faster than anything the soldiers have ever seen, and the tracker count keeps climbing. Extraction is the only objective that matters.
-- **Afterward:** survivors (usually 1–2, sometimes none) carry over as PDC's first soldiers, with a "First Response" decoration and an early trauma trait. The player's first emotional bond is formed by the game itself.
+- **Afterward:** survivors (usually 1–2, sometimes none) carry over as Vigil's first soldiers, with a "First Response" decoration and an early trauma trait. The player's first emotional bond is formed by the game itself.
 
-**2. Founding PDC.** The player names the commander and chooses the **region for the first base**. Each region shapes early coverage (who you can reach fast) and grants a bonus. All bonuses below are placeholders to tune:
+**2. Founding Vigil.** The player names the commander and chooses the **region for the first base**. Each region shapes early coverage (who you can reach fast) and grants a bonus. All bonuses below are placeholders to tune:
 
 | Region | Bonus |
 |---|---|
@@ -721,7 +721,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | **Package** | `.dmg` (drag to Applications) or `.zip` | `.zip` (unzip and run); an optional installer later |
 | **Trust prompts** | Code-signed with an Apple Developer ID and **notarized**, so macOS opens it without "unidentified developer" warnings | Code-signed, so Windows SmartScreen doesn't show its "unknown publisher" warning |
 | **Graphics** | Godot's native Metal backend on Apple Silicon (verify the version during the prototype) | Vulkan or Direct3D 12, with Godot's OpenGL "Compatibility" renderer as a fallback for old GPUs |
-| **Saves and settings** | `~/Library/Application Support/PlanetaryDefense/` | `%APPDATA%\PlanetaryDefense\` |
+| **Saves and settings** | `~/Library/Application Support/DeepVigil/` | `%APPDATA%\DeepVigil\` |
 
 - **Saves work on both platforms.** A campaign saved on a Mac loads on a PC, and the reverse.
 - **Cloud saves** come through Steam Cloud if we ship on Steam.
@@ -754,7 +754,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 
 ## 12. Feature inheritance summary
 
-| Feature | From the 1994 original | From Firaxis XCOM / XCOM 2 | New or changed in *Planetary Defense* |
+| Feature | From the 1994 original | From Firaxis XCOM / XCOM 2 | New or changed in *Deep Vigil* |
 |---|---|---|---|
 | Actions | Time Units (deep) | Two actions (readable) | 4 Action Pips with rings |
 | Shot odds | Visible, harsh | Visible but secretly fudged | Real odds, optional disclosed luck smoothing |
@@ -785,7 +785,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 7. ~~**Ground vehicles and mechs**~~: decided, drones and tracked robots at launch, mechs as a stretch goal (see §6.6).
 8. ~~**Air combat depth**~~: decided, the range-band minigame with hardpoints and named pilots (see §8.2).
 9. ~~**Engine**~~: decided, Godot 4, with Mac and PC as first-class platforms (see §14).
-10. **Name and identity:** the final title, the force's name, insignia and slang. Run a trademark check before any public release. Never use "Space Marine" as an in-game unit or faction name: Games Workshop's registration covers games (see the film/TV research notes). We use the phrase in these documents only to describe the genre.
+10. **Name and identity:** title (*Deep Vigil*) and force name (*Vigil*) decided (D23). Still open: insignia and slang. Run a trademark check before any public release. Never use "Space Marine" as an in-game unit or faction name: Games Workshop's registration covers games (see the film/TV research notes). We use the phrase in these documents only to describe the genre.
 11. **Repository licensing:** the repo is public, but no license has been chosen yet. Options: all rights reserved (the current default), CC BY-NC for documents, or an open-source license for code.
 12. ~~**Meridian choice balance**~~: decided, different paths that are both winnable (see §3.5).
 13. ~~**Meridian human faction**~~: decided, a full faction in the mid and late game (see §3.5).
@@ -810,7 +810,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D12 | **Squad size** starts at 4 and grows to 6 and then 8 through dropship upgrades; drones and robots take slots (§6.5) | 2026-12-11 | |
 | D13 | **Roster** of about 15–30, capped by Barracks capacity; recruit pool scales with regional Confidence (§6.5) | 2026-12-11 | |
 | D14 | **Campaign start:** a single base in a region the player chooses, each region with a bonus (§4.1) | 2026-12-11 | |
-| D15 | **Playable prologue** ("First Response"); its survivors become PDC's first veterans (§4.1) | 2026-12-11 | |
+| D15 | **Playable prologue** ("First Response"); its survivors become Vigil's first veterans (§4.1) | 2026-12-11 | |
 | D16 | **Vehicles:** recon and support drones plus tracked combat robots at launch; mechs are a stretch goal (§6.6) | 2026-12-11 | |
 | D17 | **Air combat:** the range-band minigame with auto-resolve (§8.2) | 2026-12-11 | |
 | D18 | **Interceptors** have hardpoints and **named pilots** who gain experience, get wounded, die and are remembered (§8.2) | 2026-12-11 | |
@@ -818,3 +818,4 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D20 | **Meridian's two paths** are different and both winnable; tuned toward similar win rates (§3.5) | 2026-12-11 | |
 | D21 | **Meridian is a full human enemy faction** in the mid and late game, with its own units, missions and three-way fights (§3.5) | 2026-12-11 | |
 | D22 | **Ending variants** depend on the Meridian path, nations held or won back, and survivors; told through a newsreel epilogue and a memorial roll call (§3.7) | 2026-12-11 | |
+| D23 | **Working title: *Deep Vigil*.** The player's force is **Vigil**: soldiers are *Vigilants*, bases are *Watches*, the callsign is *Vigil Actual* | 2026-12-11 | A quick web check found no game conflicts; a formal trademark search is still needed before release |
