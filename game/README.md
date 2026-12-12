@@ -1,0 +1,73 @@
+# Deep Vigil: tactical prototype
+
+This is a gray-box prototype of the tactical layer, built in Godot 4. It is phase 1 of the development plan ([SPEC §11](../docs/SPEC.md#11-development-phases-by-scope-not-dates)).
+
+## Running it
+
+1. Install Godot 4.8+ (the prototype was built and tested on 4.8). On a Mac: `brew install --cask godot`.
+2. Open `game/project.godot` in Godot and press **Play** (F5).
+3. Or run from a terminal: `/Applications/Godot.app/Contents/MacOS/Godot --path game`
+
+Optional user arguments go after `--`:
+- `--seed=N` picks the map. The default is 7.
+- `--shot=/path/out.png` saves a screenshot and quits.
+- Add `--demo` to also play one move and an alien turn, then save a second screenshot (`out_2.png`).
+
+For example: `Godot --path game -- --seed=3 --shot=/tmp/dv.png --demo`
+
+## Tests
+
+The simulation core has headless tests:
+
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game --script res://tests/run_tests.gd
+```
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Left-click a soldier / **Tab** | Select / cycle through soldiers |
+| Hover a tile | Preview the path and its pip cost. The movement rings show how far each pip takes you |
+| Left-click a tile | Move there |
+| Hover a visible alien | Preview the hit chance, with the modifier breakdown |
+| Left-click a visible alien | Shoot, in the current shot mode |
+| **1** / **2** | Shot mode: snap (1 pip) or aimed (2 pips) |
+| **G**, then click a tile | Throw a grenade (1 pip). The blast radius is previewed |
+| **O** | Overwatch: reserve all remaining pips for reaction shots |
+| **Space** | End the turn |
+| **WASD** / **Q E** / mouse wheel | Pan / rotate 90° / zoom |
+| Right-click / **Esc** | Cancel the current mode |
+
+## Milestone 1 scope
+
+**In:**
+- A procedural gray-box map: buildings, doors, low walls, crates, containers.
+- 4 Action Pips per soldier, with movement bands sized by Mobility (D1).
+- Line of sight with corner peeking, and fog of war (unexplored / remembered / visible).
+- Cover from edge walls and adjacent objects, plus flanking.
+- **Honest hit chances** with a full modifier breakdown, grazes, and damage ranges (D2).
+- **Missed shots travel on as projectiles** and can damage terrain or hit other units.
+- Destructible walls and objects. Frag grenades.
+- Overwatch: each reserved pip pays for one reaction shot, and the Reactions stat sets the penalty.
+- Two alien types with **perception-limited AI** (D3):
+  - **Whisperers:** ranged attackers with shared sight.
+  - **Rattlers:** fast melee attackers that hunt by heat sight and hearing.
+- A seeded RNG and a command log, so the simulation is deterministic.
+
+**Next (milestone 2):** fire and smoke, the motion tracker, a full noise model and alert states, night lighting, multi-level maps, concealment.
+
+## Architecture: the contracts
+
+The simulation and the presentation are strictly separated (SPEC §10.3).
+
+| Part | Reads | Writes | Does NOT touch |
+|---|---|---|---|
+| `sim/tac_map.gd` (map state) | — | Tile, wall and object state | Units, rendering |
+| `sim/map_gen.gd` | A seed and a size | A new map, plus spawn lists | Battle state, rendering |
+| `sim/los.gd`, `sim/pathing.gd`, `sim/cover.gd` | The map (read-only) | Nothing (pure queries) | Any state |
+| `sim/battle.gd` (the tactical sim) | Commands | Battle state; an event list per command | Rendering, input, Nodes |
+| `sim/ai.gd` | A perception-filtered view built by the battle | Commands only | The true positions of soldiers it hasn't perceived |
+| `view/*` (presentation) | Battle state (read-only) and events | Commands, through the battle's public API | Battle internals (it never mutates the sim directly) |
+
+Every sim script is a plain `RefCounted` with no scene tree. That keeps it testable headless, and later usable for replays and rewind.

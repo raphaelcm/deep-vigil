@@ -1,0 +1,258 @@
+extends SceneTree
+## Headless tests for the simulation core.
+## Run: godot --headless --path game --script res://tests/run_tests.gd
+
+const TacMap = preload("res://sim/tac_map.gd")
+const Unit = preload("res://sim/unit.gd")
+const Los = preload("res://sim/los.gd")
+const Pathing = preload("res://sim/pathing.gd")
+const CoverCalc = preload("res://sim/cover.gd")
+const MapGen = preload("res://sim/map_gen.gd")
+const Battle = preload("res://sim/battle.gd")
+const AI = preload("res://sim/ai.gd")
+
+var failures := 0
+var passes := 0
+
+
+func _init() -> void:
+	var t0 := Time.get_ticks_msec()
+	test_los()
+	test_pathing()
+	test_cover()
+	test_hit_chance()
+	test_move_pips()
+	test_overwatch()
+	test_stray_destroys_terrain()
+	test_grenade()
+	test_melee_once()
+	test_mapgen_connected()
+	test_determinism()
+	test_full_games()
+	print("\n%d passed, %d failed (%d ms)" % [passes, failures, Time.get_ticks_msec() - t0])
+	quit(1 if failures > 0 else 0)
+
+
+func check(cond: bool, label: String) -> void:
+	if cond:
+		passes += 1
+	else:
+		failures += 1
+		print("FAIL: ", label)
+
+
+func soldier(b, pos: Vector2i, s: int = Unit.Side.VIGIL) -> Unit:
+	var u := Unit.new()
+	u.side = s
+	u.kind = "soldier" if s == Unit.Side.VIGIL else "whisperer"
+	u.name = "T"
+	u.role = "Test"
+	u.pos = pos
+	u.home = pos
+	u.max_hp = 8
+	u.hp = 8
+	u.aim = 65
+	u.mobility = 4.0
+	u.reactions = 50
+	u.vision = 16.0
+	u.weapon = Battle.WEAPONS["rifle"] if s == Unit.Side.VIGIL else Battle.WEAPONS["biolauncher"]
+	u.pips = 4
+	return b.add_unit(u)
+
+
+func blank_battle(w: int = 12, h: int = 12):
+	var b = Battle.new(5, false)
+	b.map = TacMap.new(w, h)
+	return b
+
+
+func test_los() -> void:
+	var m := TacMap.new(10, 10)
+	check(Los.has_los(m, Vector2i(0, 0), Vector2i(9, 9)), "LOS on an open map")
+	for y in range(10):
+		m.set_wall_w(Vector2i(5, y), TacMap.Cover.FULL)
+	check(not Los.has_los(m, Vector2i(2, 5), Vector2i(8, 5)), "full wall blocks LOS")
+	var m2 := TacMap.new(10, 10)
+	for y in range(10):
+		m2.set_wall_w(Vector2i(5, y), TacMap.Cover.HALF)
+	check(Los.has_los(m2, Vector2i(2, 5), Vector2i(8, 5)), "low wall does not block LOS")
+	# Peeking: soldier just behind a wall's end can see down the far side.
+	var m3 := TacMap.new(10, 10)
+	for y in range(0, 5):
+		m3.set_wall_w(Vector2i(5, y), TacMap.Cover.FULL)
+	check(Los.has_los(m3, Vector2i(4, 5), Vector2i(8, 2)), "peek around a wall end")
+	var m4 := TacMap.new(10, 10)
+	m4.set_obj(Vector2i(5, 5), TacMap.Cover.FULL)
+	check(not Los.has_los(m4, Vector2i(5, 2), Vector2i(5, 8)), "container blocks LOS")
+
+
+func test_pathing() -> void:
+	var m := TacMap.new(10, 10)
+	for y in range(0, 9):
+		m.set_wall_w(Vector2i(5, y), TacMap.Cover.FULL)
+	var s := Pathing.reachable(m, Vector2i(3, 2), 100.0, {})
+	var path := Pathing.path_to(s, Vector2i(7, 2))
+	check(not path.is_empty(), "path exists around wall")
+	check(s["cost"][Vector2i(7, 2)] > 4.0, "detour costs more than straight line")
+	var m2 := TacMap.new(5, 5)
+	m2.set_obj(Vector2i(2, 1), TacMap.Cover.HALF)
+	check(Pathing.step_cost(m2, Vector2i(1, 1), Vector2i(2, 2), {}) < 0.0, "no diagonal corner cutting past objects")
+	var m3 := TacMap.new(5, 5)
+	m3.set_wall_w(Vector2i(2, 2), TacMap.Cover.HALF)
+	check(is_equal_approx(Pathing.step_cost(m3, Vector2i(1, 2), Vector2i(2, 2), {}), 2.0), "crossing low wall costs 2")
+	check(Pathing.pips_for_cost(4.0, 4.0) == 1 and Pathing.pips_for_cost(4.5, 4.0) == 2, "pips per band")
+
+
+func test_cover() -> void:
+	var m := TacMap.new(10, 10)
+	m.set_wall_n(Vector2i(5, 5), TacMap.Cover.HALF)  # low wall on the north side of (5,5)
+	var c := CoverCalc.cover_against(m, Vector2i(5, 5), Vector2i(5, 0))
+	check(c["cover"] == TacMap.Cover.HALF and not c["flanked"], "half cover faces attacker to the north")
+	var f := CoverCalc.cover_against(m, Vector2i(5, 5), Vector2i(9, 5))
+	check(f["cover"] == TacMap.Cover.NONE and f["flanked"], "attacker to the east flanks")
+	m.set_obj(Vector2i(6, 5), TacMap.Cover.FULL)
+	check(CoverCalc.cover_against(m, Vector2i(5, 5), Vector2i(9, 5))["cover"] == TacMap.Cover.FULL, "adjacent container gives full cover")
+
+
+func test_hit_chance() -> void:
+	var b = blank_battle()
+	var a := soldier(b, Vector2i(5, 9))
+	var e := soldier(b, Vector2i(5, 3), Unit.Side.ALIEN)
+	b.map.set_wall_n(Vector2i(5, 4), TacMap.Cover.HALF)  # cover on the south side of the alien
+	var hc: Dictionary = b.hit_chance(a, e, "aimed")
+	var sum := 0
+	for p in hc["parts"]:
+		sum += p[1]
+	check(hc["total"] == clampi(sum, 0, 100), "hit chance equals the sum of its parts")
+	var labels: Array = hc["parts"].map(func(p): return p[0])
+	check(labels.has("Half cover"), "cover appears in the breakdown")
+	check(b.hit_chance(a, e, "snap")["total"] < hc["total"], "snap shot is less accurate than aimed")
+
+
+func test_move_pips() -> void:
+	var b = blank_battle()
+	var a := soldier(b, Vector2i(0, 5))
+	b._begin_side(Unit.Side.VIGIL)
+	b.move(a, Vector2i(5, 5))
+	check(a.pos == Vector2i(5, 5) and a.pips == 2, "5 tiles at band 4 costs 2 pips")
+	b.move(a, Vector2i(11, 5))
+	check(a.pos == Vector2i(5, 5), "cannot move beyond remaining pips")
+
+
+func test_overwatch() -> void:
+	var b = blank_battle(16, 16)
+	var a := soldier(b, Vector2i(8, 14))
+	var e := soldier(b, Vector2i(8, 2), Unit.Side.ALIEN)
+	e.vision = 20.0
+	b._begin_side(Unit.Side.VIGIL)
+	b.set_overwatch(a)
+	check(a.overwatch == 4, "overwatch reserves remaining pips")
+	b._begin_side(Unit.Side.ALIEN)
+	var ev: Array = b.move(e, Vector2i(8, 6))
+	var reactions := ev.filter(func(x): return x["type"] == "reaction")
+	check(not reactions.is_empty(), "moving in view triggers reaction fire")
+	check(a.overwatch < 4, "reaction shot consumes an overwatch pip")
+
+
+func test_stray_destroys_terrain() -> void:
+	var b = blank_battle(16, 16)
+	var a := soldier(b, Vector2i(8, 14))
+	a.aim = 0  # always miss
+	var e := soldier(b, Vector2i(8, 6), Unit.Side.ALIEN)
+	b.map.set_wall_n(Vector2i(8, 7), TacMap.Cover.HALF)
+	b.map.set_wall_n(Vector2i(8, 6), TacMap.Cover.FULL)
+	var destroyed := false
+	for i in range(40):
+		b._begin_side(Unit.Side.VIGIL)
+		for x in b.shoot(a, e, "snap"):
+			if x["type"] == "wall_hit" and x["destroyed"]:
+				destroyed = true
+	check(destroyed, "missed shots chip away and destroy cover")
+	check(e.alive, "zero-chance shots never hit the target")
+
+
+func test_grenade() -> void:
+	var b = blank_battle(16, 16)
+	var a := soldier(b, Vector2i(8, 14))
+	a.grenades = 1
+	var e := soldier(b, Vector2i(8, 8), Unit.Side.ALIEN)
+	b.map.set_obj(Vector2i(9, 8), TacMap.Cover.HALF)
+	b._begin_side(Unit.Side.VIGIL)
+	var ev: Array = b.grenade(a, Vector2i(8, 8))
+	check(ev.any(func(x): return x["type"] == "damage" and x["unit"] == e.id), "grenade damages units in radius")
+	check(b.map.obj_at(Vector2i(9, 8)) == TacMap.Cover.NONE, "grenade destroys a crate")
+	check(a.grenades == 0, "grenade is consumed")
+
+
+func test_melee_once() -> void:
+	var b = blank_battle()
+	var v := soldier(b, Vector2i(5, 5))
+	var r := soldier(b, Vector2i(5, 6), Unit.Side.ALIEN)
+	r.weapon = Battle.WEAPONS["claws"]
+	b._begin_side(Unit.Side.ALIEN)
+	b.shoot(r, v, "melee")
+	check(r.pips == 0, "a melee strike ends the attacker's turn")
+	check(b.shoot(r, v, "melee").is_empty(), "no second strike in the same turn")
+
+
+func test_mapgen_connected() -> void:
+	var ok := true
+	for s in range(1, 21):
+		var g := MapGen.generate(s)
+		if g.is_empty():
+			ok = false
+			continue
+		var reach: Dictionary = Pathing.reachable(g["map"], g["vigil_spawns"][0], 9999.0, {})["cost"]
+		for t in g["alien_spawns"]:
+			if not reach.has(t):
+				ok = false
+	check(ok, "generated maps are connected for 20 seeds")
+
+
+func test_determinism() -> void:
+	var b1 = Battle.new(42)
+	var b2 = Battle.new(42)
+	check(b1.map.wall_n == b2.map.wall_n and b1.map.obj == b2.map.obj, "same seed, same map")
+	b1.ai_driver = AI.new()
+	b2.ai_driver = AI.new()
+	var e1: Array = []
+	var e2: Array = []
+	for i in range(4):
+		e1.append_array(b1.end_turn())
+		e2.append_array(b2.end_turn())
+	check(str(e1) == str(e2), "same seed and commands, same events")
+
+
+func test_full_games() -> void:
+	# Soldiers advance and shoot whatever they see; aliens use the AI. Must run to completion without errors.
+	var finished := 0
+	var t0 := Time.get_ticks_msec()
+	var slowest := 0
+	for s in range(1, 6):
+		var b = Battle.new(s)
+		b.ai_driver = AI.new()
+		for turn in range(40):
+			if b.winner != -1:
+				break
+			for u in b.living(Unit.Side.VIGIL):
+				var targets: Array = b.living(Unit.Side.ALIEN).filter(func(a): return b.vigil_visible.has(a.pos) and b.can_see(u, a.pos))
+				if not targets.is_empty():
+					b.shoot(u, targets[0], "aimed")
+				else:
+					var search: Dictionary = b.reachable_for(u, 2)
+					var best = u.pos
+					for t in search["cost"]:
+						if t.y < best.y:
+							best = t
+					b.move(u, best)
+					targets = b.living(Unit.Side.ALIEN).filter(func(a): return b.can_see(u, a.pos))
+					if not targets.is_empty() and u.pips >= 1:
+						b.shoot(u, targets[0], "snap")
+			var ts := Time.get_ticks_msec()
+			b.end_turn()
+			slowest = max(slowest, Time.get_ticks_msec() - ts)
+		if b.winner != -1:
+			finished += 1
+	print("full games: %d/5 finished, slowest alien turn %d ms, total %d ms" % [finished, slowest, Time.get_ticks_msec() - t0])
+	check(finished >= 3, "most simulated games reach a result")
+	check(slowest < 3000, "alien turns stay under the 3 s budget")

@@ -1,0 +1,771 @@
+extends Node3D
+## Presentation for the tactical prototype: 3D gray-box rendering, HUD, input, event playback.
+## Reads: Battle state (read-only) and the event lists commands return.
+## Writes: commands, through the Battle's public API only. Never mutates sim state directly.
+
+const Battle = preload("res://sim/battle.gd")
+const AI = preload("res://sim/ai.gd")
+const Unit = preload("res://sim/unit.gd")
+const TacMap = preload("res://sim/tac_map.gd")
+const Los = preload("res://sim/los.gd")
+const Pathing = preload("res://sim/pathing.gd")
+const CoverCalc = preload("res://sim/cover.gd")
+
+const C_FLOOR := Color(0.30, 0.31, 0.27)
+const C_FLOOR_ALT := Color(0.33, 0.34, 0.29)
+const C_WALL := Color(0.52, 0.55, 0.58)
+const C_LOW := Color(0.62, 0.56, 0.42)
+const C_CRATE := Color(0.55, 0.42, 0.25)
+const C_CONTAINER := Color(0.30, 0.38, 0.28)
+const C_VIGIL := Color(0.55, 0.65, 0.35)
+const C_WHISPER := Color(0.25, 0.85, 0.95)
+const C_RATTLER := Color(0.62, 0.30, 0.95)
+const C_PHOSPHOR := Color(0.55, 1.0, 0.55)
+const C_WARN := Color(1.0, 0.62, 0.20)
+const BAND_COLORS := [Color(0.3, 0.85, 1.0, 0.26), Color(0.3, 0.85, 1.0, 0.13), Color(1.0, 0.8, 0.3, 0.09), Color(1.0, 0.6, 0.25, 0.05)]
+const WALL_H_FULL := 1.6
+const WALL_H_HALF := 0.6
+
+var battle
+var selected = null
+var shot_mode := "aimed"
+var grenade_mode := false
+var busy := false
+var hover := Vector2i(-1, -1)
+var search := {}
+var log_lines: Array = []
+
+var cam_pivot: Node3D
+var cam: Camera3D
+var cam_yaw := 45.0
+var cam_target_yaw := 45.0
+var zoom := 16.0
+var cam_focus = null  # Vector3 the camera is gliding to, or null
+var _last_focused = null
+
+
+func focus_on(t: Vector2i, instant := false) -> void:
+	cam_focus = _tile_pos(t)
+	if instant:
+		cam_pivot.position = cam_focus
+		cam_focus = null
+
+var floor_mm: MultiMesh
+var overlay_mm: MultiMesh
+var wall_nodes := {}
+var obj_nodes := {}
+var unit_nodes := {}
+var unit_labels := {}
+var select_ring: MeshInstance3D
+var fx_root: Node3D
+
+var hud_top: Label
+var hud_unit: Label
+var hud_hover: Label
+var hud_log: Label
+var hud_help: Label
+var hud_banner: Label
+
+
+func _ready() -> void:
+	var seed := 7
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seed="):
+			seed = int(arg.substr(7))
+	battle = Battle.new(seed)
+	battle.ai_driver = AI.new()
+	_build_env()
+	_build_camera()
+	_build_map()
+	_build_units()
+	_build_hud()
+	fx_root = Node3D.new()
+	add_child(fx_root)
+	_select_next()
+	if selected != null:
+		focus_on(selected.pos, true)
+		_last_focused = selected
+	_log("Operation Hollow Lantern. Seed %d. Clear the area." % battle.seed_value)
+	_refresh_all()
+	_maybe_screenshot()
+
+
+# ---------------------------------------------------------------- building the scene
+
+func _mat(c: Color, unshaded := false, alpha := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	if unshaded:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if alpha:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+
+func _build_env() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.03, 0.04, 0.05)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.6, 0.65)
+	env.ambient_light_energy = 0.55
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, 35, 0)
+	sun.light_energy = 1.1
+	sun.light_color = Color(1.0, 0.92, 0.8)
+	sun.shadow_enabled = true
+	add_child(sun)
+
+
+func _build_camera() -> void:
+	cam_pivot = Node3D.new()
+	cam_pivot.position = Vector3(battle.map.width / 2.0, 0, battle.map.height * 0.75)
+	add_child(cam_pivot)
+	cam = Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = zoom
+	cam.near = 0.1
+	cam.far = 200.0
+	cam_pivot.add_child(cam)
+	_update_camera()
+
+
+func _update_camera() -> void:
+	cam_pivot.rotation_degrees = Vector3(0, cam_yaw, 0)
+	cam.position = Vector3(0, 30, 30)
+	cam.rotation_degrees = Vector3(-45, 0, 0)
+	cam.size = zoom
+
+
+func _build_map() -> void:
+	var m: TacMap = battle.map
+	floor_mm = MultiMesh.new()
+	floor_mm.transform_format = MultiMesh.TRANSFORM_3D
+	floor_mm.use_colors = true
+	var tile := BoxMesh.new()
+	tile.size = Vector3(0.97, 0.1, 0.97)
+	var fm := _mat(Color.WHITE)
+	fm.vertex_color_use_as_albedo = true
+	fm.vertex_color_is_srgb = true
+	tile.material = fm
+	floor_mm.mesh = tile
+	floor_mm.instance_count = m.width * m.height
+	for y in range(m.height):
+		for x in range(m.width):
+			floor_mm.set_instance_transform(m.idx(Vector2i(x, y)), Transform3D(Basis(), Vector3(x + 0.5, -0.05, y + 0.5)))
+	var fmi := MultiMeshInstance3D.new()
+	fmi.multimesh = floor_mm
+	add_child(fmi)
+
+	overlay_mm = MultiMesh.new()
+	overlay_mm.transform_format = MultiMesh.TRANSFORM_3D
+	overlay_mm.use_colors = true
+	var quad := BoxMesh.new()
+	quad.size = Vector3(0.9, 0.02, 0.9)
+	var om := _mat(Color.WHITE, true, true)
+	om.vertex_color_use_as_albedo = true
+	om.vertex_color_is_srgb = true
+	quad.material = om
+	overlay_mm.mesh = quad
+	overlay_mm.instance_count = m.width * m.height
+	for y in range(m.height):
+		for x in range(m.width):
+			overlay_mm.set_instance_transform(m.idx(Vector2i(x, y)), Transform3D(Basis(), Vector3(x + 0.5, 0.02, y + 0.5)))
+			overlay_mm.set_instance_color(m.idx(Vector2i(x, y)), Color(0, 0, 0, 0))
+	var omi := MultiMeshInstance3D.new()
+	omi.multimesh = overlay_mm
+	add_child(omi)
+
+	for y in range(m.height):
+		for x in range(m.width):
+			var t := Vector2i(x, y)
+			var i := m.idx(t)
+			if m.wall_n[i] != 0:
+				_add_wall(t, "n", m.wall_n[i])
+			if m.wall_w[i] != 0:
+				_add_wall(t, "w", m.wall_w[i])
+			if m.obj[i] != 0:
+				_add_obj(t, m.obj[i])
+
+	select_ring = MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.36
+	ring.outer_radius = 0.44
+	ring.material = _mat(Color(1.0, 0.9, 0.3), true)
+	select_ring.mesh = ring
+	add_child(select_ring)
+
+
+func _wall_key(t: Vector2i, s: String) -> String:
+	return "%d,%d,%s" % [t.x, t.y, s]
+
+
+func _add_wall(t: Vector2i, s: String, kind: int) -> void:
+	var h := WALL_H_FULL if kind == TacMap.Cover.FULL else WALL_H_HALF
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(1.0, h, 0.14) if s == "n" else Vector3(0.14, h, 1.0)
+	box.material = _mat(C_WALL if kind == TacMap.Cover.FULL else C_LOW)
+	mi.mesh = box
+	mi.position = Vector3(t.x + 0.5, h / 2.0, t.y) if s == "n" else Vector3(t.x, h / 2.0, t.y + 0.5)
+	add_child(mi)
+	wall_nodes[_wall_key(t, s)] = mi
+
+
+func _add_obj(t: Vector2i, kind: int) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	if kind == TacMap.Cover.FULL:
+		box.size = Vector3(0.96, 1.4, 0.96)
+		box.material = _mat(C_CONTAINER)
+	else:
+		box.size = Vector3(0.75, 0.6, 0.75)
+		box.material = _mat(C_CRATE)
+	mi.mesh = box
+	mi.position = Vector3(t.x + 0.5, box.size.y / 2.0, t.y + 0.5)
+	add_child(mi)
+	obj_nodes[t] = mi
+
+
+func _build_units() -> void:
+	for u in battle.units:
+		var root := Node3D.new()
+		var mi := MeshInstance3D.new()
+		if u.kind == "soldier":
+			var cap := CapsuleMesh.new()
+			cap.radius = 0.26
+			cap.height = 1.25
+			cap.material = _mat(C_VIGIL)
+			mi.mesh = cap
+			mi.position.y = 0.625
+		elif u.kind == "whisperer":
+			var cap2 := CapsuleMesh.new()
+			cap2.radius = 0.22
+			cap2.height = 0.95
+			var wm := _mat(Color(0.05, 0.06, 0.08))
+			wm.emission_enabled = true
+			wm.emission = C_WHISPER
+			wm.emission_energy_multiplier = 0.6
+			cap2.material = wm
+			mi.mesh = cap2
+			mi.position.y = 0.475
+		else:
+			var body := BoxMesh.new()
+			body.size = Vector3(0.35, 0.35, 0.9)
+			var rm := _mat(Color(0.05, 0.04, 0.07))
+			rm.emission_enabled = true
+			rm.emission = C_RATTLER
+			rm.emission_energy_multiplier = 0.7
+			body.material = rm
+			mi.mesh = body
+			mi.position.y = 0.2
+		root.add_child(mi)
+		var lbl := Label3D.new()
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.no_depth_test = true
+		lbl.font_size = 40
+		lbl.pixel_size = 0.006
+		lbl.outline_size = 10
+		lbl.position.y = 1.65
+		root.add_child(lbl)
+		root.position = _tile_pos(u.pos)
+		add_child(root)
+		unit_nodes[u.id] = root
+		unit_labels[u.id] = lbl
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud_top = _hud_label(layer, Vector2(16, 12), 20)
+	hud_unit = _hud_label(layer, Vector2(16, 560), 16)
+	hud_hover = _hud_label(layer, Vector2(1180, 60), 16)
+	hud_log = _hud_label(layer, Vector2(1180, 560), 14)
+	hud_help = _hud_label(layer, Vector2(16, 866), 14)
+	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   Tab: next   Space: end turn   WASD/QE/wheel: camera"
+	hud_banner = _hud_label(layer, Vector2(560, 380), 40)
+	hud_banner.add_theme_color_override("font_color", C_WARN)
+
+
+func _hud_label(layer: CanvasLayer, pos: Vector2, size: int) -> Label:
+	var l := Label.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.0, 0.02, 0.0, 0.72)
+	sb.set_content_margin_all(6)
+	l.add_theme_stylebox_override("normal", sb)
+	l.position = pos
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", C_PHOSPHOR)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	l.add_theme_constant_override("outline_size", 6)
+	layer.add_child(l)
+	return l
+
+
+func _tile_pos(t: Vector2i) -> Vector3:
+	return Vector3(t.x + 0.5, 0, t.y + 0.5)
+
+
+# ---------------------------------------------------------------- refresh
+
+func _refresh_all() -> void:
+	_refresh_fog()
+	_refresh_units()
+	_refresh_overlay()
+	_refresh_hud()
+
+
+func _refresh_fog() -> void:
+	var m: TacMap = battle.map
+	for y in range(m.height):
+		for x in range(m.width):
+			var t := Vector2i(x, y)
+			var base := C_FLOOR if (x + y) % 2 == 0 else C_FLOOR_ALT
+			var c := base
+			if not battle.vigil_seen.has(t):
+				c = Color(0.0, 0.0, 0.0)
+			elif not battle.vigil_visible.has(t):
+				c = base.darkened(0.72)
+			floor_mm.set_instance_color(m.idx(t), c)
+	for key in wall_nodes:
+		var parts: PackedStringArray = key.split(",")
+		var t := Vector2i(int(parts[0]), int(parts[1]))
+		var other := t + (Vector2i(0, -1) if parts[2] == "n" else Vector2i(-1, 0))
+		wall_nodes[key].visible = battle.vigil_seen.has(t) or battle.vigil_seen.has(other)
+	for t in obj_nodes:
+		obj_nodes[t].visible = battle.vigil_seen.has(t)
+
+
+func _refresh_units() -> void:
+	for u in battle.units:
+		var node: Node3D = unit_nodes[u.id]
+		var lbl: Label3D = unit_labels[u.id]
+		if not u.alive:
+			node.visible = battle.vigil_seen.has(u.pos)
+			node.rotation_degrees = Vector3(0, 0, 90)
+			node.position = _tile_pos(u.pos) + Vector3(0, 0.15, 0)
+			lbl.visible = false
+			continue
+		node.visible = battle.visible_to_vigil(u)
+		node.position = _tile_pos(u.pos)
+		var pips := ""
+		if u.side == Unit.Side.VIGIL:
+			pips = " " + "●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips)
+			if u.overwatch > 0:
+				pips += " OW%d" % u.overwatch
+		lbl.text = "%s %d/%d%s" % [u.name.get_slice(" ", 0) if u.side == Unit.Side.VIGIL else u.role, u.hp, u.max_hp, pips]
+		lbl.modulate = C_PHOSPHOR if u.side == Unit.Side.VIGIL else (C_WHISPER if u.kind == "whisperer" else C_RATTLER)
+	select_ring.visible = selected != null and selected.alive
+	if select_ring.visible:
+		select_ring.position = _tile_pos(selected.pos) + Vector3(0, 0.05, 0)
+		if selected != _last_focused:
+			_last_focused = selected
+			focus_on(selected.pos)
+
+
+func _refresh_overlay() -> void:
+	var m: TacMap = battle.map
+	for i in range(m.width * m.height):
+		overlay_mm.set_instance_color(i, Color(0, 0, 0, 0))
+	search = {}
+	if selected == null or not selected.alive or busy or battle.side != Unit.Side.VIGIL or battle.winner != -1:
+		return
+	if grenade_mode:
+		if m.in_bounds(hover) and Los.dist(selected.pos, hover) <= Battle.GRENADE["range"]:
+			var r: float = Battle.GRENADE["radius"]
+			for y in range(hover.y - 3, hover.y + 4):
+				for x in range(hover.x - 3, hover.x + 4):
+					var t := Vector2i(x, y)
+					if m.in_bounds(t) and Los.dist(t, hover) <= r + 0.01:
+						overlay_mm.set_instance_color(m.idx(t), Color(1.0, 0.45, 0.1, 0.45))
+		return
+	if selected.pips <= 0:
+		return
+	search = battle.reachable_for(selected)
+	for t in search["cost"]:
+		var need := Pathing.pips_for_cost(search["cost"][t], selected.mobility)
+		if need >= 1:
+			overlay_mm.set_instance_color(m.idx(t), BAND_COLORS[min(need, 4) - 1])
+	if search["cost"].has(hover) and hover != selected.pos:
+		for t in Pathing.path_to(search, hover):
+			overlay_mm.set_instance_color(m.idx(t), Color(1.0, 1.0, 1.0, 0.55))
+
+
+func _refresh_hud() -> void:
+	var side_name := "VIGIL" if battle.side == Unit.Side.VIGIL else "ALIENS"
+	var alive_aliens: int = battle.living(Unit.Side.ALIEN).size()
+	var seen_aliens: int = battle.living(Unit.Side.ALIEN).filter(func(a): return battle.vigil_visible.has(a.pos)).size()
+	hud_top.text = "DEEP VIGIL // TACTICAL PROTOTYPE      TURN %d — %s      hostiles in sight: %d" % [battle.turn, side_name, seen_aliens]
+	if selected != null and selected.alive:
+		var u = selected
+		hud_unit.text = "%s — %s\nHP %d/%d   Aim %d   Mobility %.1f tiles/pip   Reactions %d\nPips %s%s   Grenades %d\nWeapon: %s   Shot mode: %s%s" % [
+			u.name, u.role, u.hp, u.max_hp, u.aim, u.mobility, u.reactions,
+			"●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips),
+			("   OVERWATCH x%d" % u.overwatch) if u.overwatch > 0 else "",
+			u.grenades, u.weapon["name"], shot_mode.to_upper(),
+			"   [GRENADE: click a tile]" if grenade_mode else ""]
+	else:
+		hud_unit.text = ""
+	hud_hover.text = _hover_text()
+	hud_log.text = "\n".join(log_lines.slice(max(0, log_lines.size() - 12)))
+	if battle.winner == Unit.Side.VIGIL:
+		hud_banner.text = "AREA SECURE"
+	elif battle.winner == Unit.Side.ALIEN:
+		hud_banner.text = "SQUAD LOST"
+	else:
+		hud_banner.text = "" if not busy or battle.side == Unit.Side.VIGIL else "ALIEN ACTIVITY"
+	for l in [hud_unit, hud_hover, hud_log, hud_banner]:
+		l.visible = l.text != ""
+
+
+func _hover_text() -> String:
+	var m: TacMap = battle.map
+	if not m.in_bounds(hover) or not battle.vigil_seen.has(hover):
+		return ""
+	var lines: Array = []
+	var occupant = battle.unit_at(hover)
+	if occupant != null and occupant.side == Unit.Side.ALIEN and battle.vigil_visible.has(hover) and selected != null and selected.alive:
+		lines.append("TARGET: %s  %d/%d HP" % [occupant.role, occupant.hp, occupant.max_hp])
+		if battle.can_see(selected, occupant.pos):
+			for mode in ["snap", "aimed"]:
+				var hc: Dictionary = battle.hit_chance(selected, occupant, mode)
+				lines.append("")
+				lines.append("%s (%d pip%s): %d%%   graze band +%d" % [mode.to_upper(), Battle.shot_cost(mode), "s" if Battle.shot_cost(mode) > 1 else "", hc["total"], Battle.GRAZE_BAND])
+				for p in hc["parts"]:
+					lines.append("   %-14s %+d" % [p[0], p[1]])
+			lines.append("")
+			lines.append("Damage %d–%d" % [selected.weapon["dmg"][0], selected.weapon["dmg"][1]])
+		else:
+			lines.append("No line of sight from %s." % selected.name.get_slice(" ", 0))
+		return "\n".join(lines)
+	if grenade_mode and selected != null:
+		var d := Los.dist(selected.pos, hover)
+		lines.append("GRENADE  range %.1f / %.0f  radius %.0f" % [d, Battle.GRENADE["range"], Battle.GRENADE["radius"]])
+		lines.append("Destroys cover. Loud." if d <= Battle.GRENADE["range"] else "Out of range.")
+		return "\n".join(lines)
+	if not search.is_empty() and search["cost"].has(hover) and hover != selected.pos:
+		var c: float = search["cost"][hover]
+		lines.append("MOVE  %.1f tiles  =  %d pip(s)" % [c, Pathing.pips_for_cost(c, selected.mobility)])
+	if m.walkable(hover):
+		var sides := CoverCalc.cover_sides(m, hover)
+		var names := {0: "-", 1: "HALF", 2: "FULL"}
+		lines.append("Cover  N %s  E %s  S %s  W %s" % [names[sides["n"]], names[sides["e"]], names[sides["s"]], names[sides["w"]]])
+	return "\n".join(lines)
+
+
+func _log(s: String) -> void:
+	log_lines.append(s)
+
+
+# ---------------------------------------------------------------- input
+
+func _process(delta: float) -> void:
+	var pan := Vector3.ZERO
+	if Input.is_key_pressed(KEY_W):
+		pan.z -= 1
+	if Input.is_key_pressed(KEY_S):
+		pan.z += 1
+	if Input.is_key_pressed(KEY_A):
+		pan.x -= 1
+	if Input.is_key_pressed(KEY_D):
+		pan.x += 1
+	if pan != Vector3.ZERO:
+		cam_focus = null
+		cam_pivot.position += pan.normalized().rotated(Vector3.UP, deg_to_rad(cam_yaw)) * delta * zoom * 0.9
+	elif cam_focus != null:
+		cam_pivot.position = cam_pivot.position.lerp(cam_focus, min(1.0, delta * 6.0))
+		if cam_pivot.position.distance_to(cam_focus) < 0.02:
+			cam_focus = null
+	if abs(cam_yaw - cam_target_yaw) > 0.1:
+		cam_yaw = lerpf(cam_yaw, cam_target_yaw, min(1.0, delta * 10.0))
+		_update_camera()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom = max(6.0, zoom - 1.0)
+			_update_camera()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom = min(34.0, zoom + 1.0)
+			_update_camera()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			_click(_mouse_tile(event.position))
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			grenade_mode = false
+			_refresh_overlay()
+			_refresh_hud()
+	elif event is InputEventMouseMotion:
+		var t := _mouse_tile(event.position)
+		if t != hover:
+			hover = t
+			_refresh_overlay()
+			_refresh_hud()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_Q:
+				cam_target_yaw -= 90.0
+			KEY_E:
+				cam_target_yaw += 90.0
+			KEY_1:
+				shot_mode = "snap"
+			KEY_2:
+				shot_mode = "aimed"
+			KEY_G:
+				if selected != null and selected.grenades > 0:
+					grenade_mode = not grenade_mode
+			KEY_O:
+				_do(battle.set_overwatch(selected) if selected != null else [])
+			KEY_TAB:
+				_select_next()
+			KEY_SPACE:
+				_end_turn()
+			KEY_ESCAPE:
+				grenade_mode = false
+		_refresh_overlay()
+		_refresh_hud()
+
+
+func _mouse_tile(screen: Vector2) -> Vector2i:
+	var o := cam.project_ray_origin(screen)
+	var n := cam.project_ray_normal(screen)
+	if abs(n.y) < 0.0001:
+		return Vector2i(-1, -1)
+	var t := -o.y / n.y
+	var p := o + n * t
+	return Vector2i(floori(p.x), floori(p.z))
+
+
+func _click(t: Vector2i) -> void:
+	if busy or battle.winner != -1 or battle.side != Unit.Side.VIGIL or not battle.map.in_bounds(t):
+		return
+	var occ = battle.unit_at(t)
+	if grenade_mode and selected != null:
+		grenade_mode = false
+		_do(battle.grenade(selected, t))
+		return
+	if occ != null and occ.side == Unit.Side.VIGIL:
+		selected = occ
+		_refresh_all()
+		return
+	if selected == null or not selected.alive:
+		return
+	if occ != null and occ.side == Unit.Side.ALIEN and battle.vigil_visible.has(t):
+		var mode := shot_mode
+		if mode == "aimed" and selected.pips < 2:
+			mode = "snap"
+		_do(battle.shoot(selected, occ, mode))
+		return
+	if not search.is_empty() and search["cost"].has(t) and t != selected.pos:
+		_do(battle.move(selected, t))
+
+
+func _select_next() -> void:
+	var squad: Array = battle.living(Unit.Side.VIGIL)
+	if squad.is_empty():
+		selected = null
+		return
+	var start := squad.find(selected)
+	for i in range(1, squad.size() + 1):
+		var cand = squad[(start + i) % squad.size()]
+		if cand.pips > 0:
+			selected = cand
+			return
+	if selected == null or not selected.alive:
+		selected = squad[0]
+
+
+func _end_turn() -> void:
+	if busy or battle.winner != -1:
+		return
+	grenade_mode = false
+	_do(battle.end_turn())
+
+
+func _do(events: Array) -> void:
+	if events.is_empty():
+		_refresh_all()
+		return
+	busy = true
+	_refresh_overlay()
+	await _play(events)
+	busy = false
+	if selected != null and (not selected.alive or selected.pips == 0):
+		_select_next()
+	_refresh_all()
+
+
+# ---------------------------------------------------------------- event playback
+
+func _name_of(id: int) -> String:
+	var u = battle.units[id]
+	return u.name.get_slice(" ", 0) if u.side == Unit.Side.VIGIL else u.role
+
+
+func _shown(id: int) -> bool:
+	var u = battle.units[id]
+	return u.side == Unit.Side.VIGIL or battle.vigil_visible.has(u.pos)
+
+
+func _play(events: Array) -> void:
+	for e in events:
+		match e["type"]:
+			"move":
+				var node: Node3D = unit_nodes[e["unit"]]
+				var u = battle.units[e["unit"]]
+				var any_seen: bool = u.side == Unit.Side.VIGIL
+				for t in e["path"]:
+					if battle.vigil_visible.has(t):
+						any_seen = true
+				if any_seen:
+					for t in e["path"]:
+						node.visible = u.side == Unit.Side.VIGIL or battle.vigil_visible.has(t)
+						var tw := create_tween()
+						tw.tween_property(node, "position", _tile_pos(t), 0.09)
+						await tw.finished
+				else:
+					node.position = _tile_pos(e["path"][-1])
+				if u.side == Unit.Side.VIGIL:
+					_refresh_fog()
+			"reaction":
+				_log("REACTION FIRE: %s!" % _name_of(e["unit"]))
+			"shot":
+				var seen := _shown(e["unit"]) or _shown(e["target"])
+				if seen:
+					var label: String = e["mode"].to_upper()
+					_log("%s → %s: %s %d%%, rolled %d: %s" % [_name_of(e["unit"]), _name_of(e["target"]), label, e["chance"], e["roll"], e["result"].to_upper()])
+					await _tracer(e)
+				elif battle.units[e["target"]].side == Unit.Side.VIGIL:
+					_log("Something fires on %s from the dark!" % _name_of(e["target"]))
+					await _tracer(e)
+			"stray_hit":
+				_log("Stray round hits %s!" % _name_of(e["unit"]))
+			"damage":
+				if _shown(e["unit"]):
+					_float_text(battle.units[e["unit"]].pos, "-%d" % e["amount"], C_WARN)
+				_refresh_units()
+			"death":
+				_log("%s is down." % _name_of(e["unit"]) if battle.units[e["unit"]].side == Unit.Side.ALIEN else "%s has gone on the long watch." % _name_of(e["unit"]))
+				_refresh_units()
+			"wall_hit":
+				var key := _wall_key(e["tile"], e["side"])
+				if e["destroyed"] and wall_nodes.has(key):
+					wall_nodes[key].queue_free()
+					wall_nodes.erase(key)
+					_log("Cover destroyed.")
+			"obj_hit":
+				if e["destroyed"] and obj_nodes.has(e["tile"]):
+					obj_nodes[e["tile"]].queue_free()
+					obj_nodes.erase(e["tile"])
+					_log("Cover destroyed.")
+			"grenade":
+				_log("%s throws a grenade." % _name_of(e["unit"]))
+				await _explosion(e["tile"], e["radius"])
+			"overwatch":
+				if _shown(e["unit"]):
+					_log("%s on overwatch (%d shots)." % [_name_of(e["unit"]), e["shots"]])
+			"turn":
+				_log("— %s TURN %d —" % ["VIGIL" if e["side"] == Unit.Side.VIGIL else "ALIEN", e["turn"]])
+				_refresh_hud()
+				await get_tree().create_timer(0.25).timeout
+			"game_over":
+				_log("AREA SECURE." if e["winner"] == Unit.Side.VIGIL else "The squad is gone. Until the dark ends.")
+		_refresh_hud()
+
+
+func _tracer(e: Dictionary) -> void:
+	var a := _tile_pos(e["from"]) + Vector3(0, 0.9, 0)
+	var imp: Vector2 = e["impact"]
+	var b := Vector3(imp.x, 0.8, imp.y)
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	var length := a.distance_to(b)
+	box.size = Vector3(0.05, 0.05, length)
+	var col := C_WARN if e["result"] == "miss" else Color(1, 1, 0.6)
+	if battle.units[e["unit"]].side == Unit.Side.ALIEN:
+		col = C_WHISPER if battle.units[e["unit"]].kind == "whisperer" else C_RATTLER
+	box.material = _mat(col, true)
+	mi.mesh = box
+	fx_root.add_child(mi)
+	mi.position = (a + b) / 2.0
+	if length > 0.01:
+		mi.look_at(b, Vector3.UP)
+	await get_tree().create_timer(0.18).timeout
+	mi.queue_free()
+
+
+func _explosion(t: Vector2i, r: float) -> void:
+	var mi := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 0.5
+	s.height = 1.0
+	var m := _mat(Color(1.0, 0.55, 0.15, 0.7), true, true)
+	s.material = m
+	mi.mesh = s
+	mi.position = _tile_pos(t) + Vector3(0, 0.4, 0)
+	fx_root.add_child(mi)
+	var tw := create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * (r * 2.0 + 1.0), 0.25)
+	await tw.finished
+	mi.queue_free()
+
+
+func _float_text(t: Vector2i, text: String, col: Color) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.font_size = 64
+	l.pixel_size = 0.006
+	l.outline_size = 12
+	l.modulate = col
+	l.position = _tile_pos(t) + Vector3(0, 1.4, 0)
+	fx_root.add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "position:y", 2.4, 0.8)
+	tw.tween_callback(l.queue_free)
+
+
+# ---------------------------------------------------------------- screenshot mode (verification)
+
+func _maybe_screenshot() -> void:
+	var path := ""
+	var demo := false
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			path = arg.substr(7)
+		if arg == "--demo":
+			demo = true
+	if path == "":
+		return
+	await get_tree().create_timer(0.6).timeout
+	if demo:
+		# Hover the farthest reachable tile toward the enemy to show rings, path and HUD.
+		var best = selected.pos
+		for t in search.get("cost", {}):
+			if t.y < best.y:
+				best = t
+		hover = best
+		_refresh_overlay()
+		_refresh_hud()
+		await get_tree().create_timer(0.3).timeout
+	get_viewport().get_texture().get_image().save_png(path)
+	print("screenshot saved: ", path)
+	if demo:
+		# Advance: move, end turn twice, then screenshot again.
+		await _do(battle.move(selected, hover))
+		await _do(battle.end_turn())
+		for u in battle.living(Unit.Side.VIGIL):
+			var targets: Array = battle.living(Unit.Side.ALIEN).filter(func(a): return battle.vigil_visible.has(a.pos) and battle.can_see(u, a.pos))
+			if not targets.is_empty():
+				selected = u
+				hover = targets[0].pos
+				_refresh_all()
+				break
+		await get_tree().create_timer(0.4).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_2.png"))
+		print("screenshot saved: ", path.replace(".png", "_2.png"))
+	get_tree().quit()
