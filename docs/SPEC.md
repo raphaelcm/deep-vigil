@@ -1,6 +1,6 @@
 # Deep Vigil: High-Level Game Spec
 
-> **Status:** Draft v0.8, for review and iteration. Decisions so far are in §14.
+> **Status:** Draft v0.9, for review and iteration. Decisions so far are in §14.
 > **Working title:** *Deep Vigil* (formerly *Planetary Defense*). The player's force is **Vigil**. Other names (aliens, craft, technology, Meridian) are still placeholders.
 > **Research behind this spec:**
 > - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
@@ -514,6 +514,8 @@ Humans have no natural psionic powers. Psionics is **alien technology**: tissue 
 
 ## 7. Aliens (placeholder roster)
 
+> **The full roster and ecology are in [ALIENS.md](ALIENS.md).** That doc covers biology, senses, ranks, abilities, weaknesses, research and capture gates, escalation by act, and encounter rules. This section is a summary.
+
 Each species is designed from its ecology: role in the hive, reproduction, and how it hunts. The original game's roster structure informs this list. No original names or designs are reused.
 
 | Unit | Role | Signature mechanics | Moral-distress hook |
@@ -525,7 +527,7 @@ Each species is designed from its ecology: role in the hive, reproduction, and h
 | **Brood** (lifecycle) | The infestation line | **Seeder** latches on and implants. **Implanted** victims incubate over days. A **Drone** hatches, and nests are tended by a **Matron** | A soldier comes home implanted (see below) |
 | **Husks** | Converted humans | Slow, numerous. Kills on Husks refund pips (a headshot rule borrowed from the Lost) | They were civilians. Some can still be saved with a researched cure |
 | **Shrouds** | Cloaked stalkers | Thermal vision, invisible to optical sight, drag soldiers away | Soldiers go missing mid-mission. Can you get them back in time? |
-| **Discs / Striders** | Engineered war machines | Hover disc that explodes when destroyed, heavy walker. Vulnerable to EMP | — |
+| **Discs / Striders / Lancers** | Grown war machines | Hover disc that explodes when destroyed; heavy walker; rooted anti-air artillery that threatens the dropship. Vulnerable to EMP | — |
 | **Hierarchs** | The ruling caste | Strong psionics, rarely on the field. Capturing one is a major goal | — |
 
 **Implantation (the signature moral-distress mechanic):**
@@ -820,3 +822,4 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D22 | **Ending variants** depend on the Meridian path, nations held or won back, and survivors; told through a newsreel epilogue and a memorial roll call (§3.7) | 2026-12-11 | |
 | D23 | **Working title: *Deep Vigil*.** The player's force is **Vigil**: soldiers are *Vigilants*, bases are *Watches*, the callsign is *Vigil Actual* | 2026-12-11 | A quick web check found no game conflicts; a formal trademark search is still needed before release |
 | D24 | **Licensing:** `docs/` under CC BY-NC 4.0; code, art, audio and branding all rights reserved, which keeps a commercial Steam release open | 2026-12-11 | Contributions from others would need a rights assignment or a contributor agreement |
+| D25 | **Alien ecology:** the Bloom is the real organism; species are Gardeners, Brood, Clients, grown war-forms, converts and flora; Veneers are grown from human stock (ALIENS.md) | 2026-12-11 | Draft for review; open questions in ALIENS.md §8 |
