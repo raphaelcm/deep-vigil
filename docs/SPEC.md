@@ -1,6 +1,6 @@
 # Planetary Defense: High-Level Game Spec
 
-> **Status:** Draft v0.4, for review and iteration. Decisions so far are in §14.
+> **Status:** Draft v0.5, for review and iteration. Decisions so far are in §14.
 > **Working title:** *Planetary Defense*. Every name in this document (organization, aliens, craft, technology) is a placeholder.
 > **Research behind this spec:**
 > - [X-COM: UFO Defense (1994)](research/01-xcom-ufo-defense-1994.md)
@@ -349,6 +349,11 @@ Rules:
 ### 5.7 Deployment, extraction and pressure
 
 - **The dropship is a lifeline and a character.** It has a named pilot, upgrades, a ramp choke point at the start and an extraction zone.
+- **Dropship support (decided: limited).** Once per mission, then on a cooldown after upgrades, the squad can call one of these:
+  - **Flare drop:** lights a large area at night.
+  - **Supply drop:** ammo, medkits, or a replacement grenade belt.
+  - **Gun run:** strafes a marked line. It wrecks terrain, risks civilians and squadmates, and is shown in the preview like any explosive.
+  - **Anti-air aliens** can drive the dropship off or damage it. A damaged dropship may need a new landing zone or a longer extraction wait. Killing the anti-air unit is often a mission's real priority.
   - Late in the campaign, an alternative insertion opens up: **orbital drop pods**. Pods are fast and land the squad scattered.
 - **Evac is available at any point.** Partial success is a real outcome.
 - **Soft pressure instead of hard turn limits.** Each mission picks one or two of these:
@@ -433,7 +438,7 @@ Humans have no natural psionic powers. Psionics is **alien technology**: tissue 
 - **4 at the start.** Easy to learn, and every soldier matters.
 - **6** after the first dropship cabin upgrade (Engineering).
 - **8** after the second upgrade, which needs alien-derived materials.
-- Drones and robots take squad slots, so bringing them is a real trade-off.
+- Drones and robots take squad slots, so bringing them is a real trade-off (see §6.6).
 - Mission generation scales the number of aliens and the map's size to the squad size you deploy.
 
 **The roster (soldiers on the books) aims for about 15–30:**
@@ -444,7 +449,19 @@ Humans have no natural psionic powers. Psionics is **alien technology**: tissue 
 - **Recruiting:** soldiers come from a monthly recruit pool. Pool size and recruit quality improve with the Confidence of the regions that supply them.
 - **Infiltration risk:** once Veneers appear, a recruit might be an infiltrator (§7). Recruiting fast and recruiting safely pull against each other.
 
-### 6.6 Bonds
+### 6.6 Vehicles (decided: drones and tracked robots at launch)
+
+| Vehicle | Squad slots | Role | Rules |
+|---|---|---|---|
+| **Recon drone** (early) | 1 | Scouting and spotting | Flies, fragile, quiet. Extends the motion tracker's range. Can deploy one sentry gun or mark targets. Cannot pick up items |
+| **Medical / support drone** (mid) | 1 | Healing and resupply | Stabilizes and heals at range, carries ammo |
+| **Tracked combat robot** (mid; heavy variant late) | 2 | Mobile cover and heavy weapons, the original's "tank" role | No morale, immune to panic and mind control. Blocks a corridor. Can't be healed in the field; **repaired at base** for credits and engineer time. Too big for narrow interiors. Destroyed robots leave salvageable wrecks |
+
+- **Upgrades:** vehicles take weapon and module upgrades from the same research tree as soldiers' gear.
+- **Psychology:** vehicles have no personality, but they get a name and a service record. Soldiers' barks mention them, and losing a long-serving robot is meant to sting a little.
+- **Stretch goal:** pilotable mech frames. They would need maps with wider interiors and a dedicated balance pass.
+
+### 6.7 Bonds
 
 - Soldiers who serve together build rapport. Compatible personalities bond faster.
 - **Bond benefits:** shared reaction fire, bonus aim and morale when adjacent, and a "Stand With Me" action that cleanses panic.
@@ -508,8 +525,13 @@ Other mechanics that echo the Chryssalid cascade: **cocooned civilians** on maps
 - **Detection:**
   - Sensor networks are ground radar and later orbital sensors, plus a late upgrade that decodes alien signals (like the original's Hyper-Wave).
   - **Better sensors reveal more information, not only more range:** craft type, crew species, mission type, destination.
-- **Interceptors:** stationed at bases, with fuel range, damage, repair time and weapon hardpoints.
-- **Air combat (redesigned for meaningful choices):**
+- **Interceptors:** stationed at bases, with fuel range, damage and repair time.
+  - **Hardpoints (decided):** each craft has weapon and module hardpoints. Weapon hardpoints take missiles, cannons, lasers and the like. Module hardpoints take armor plating, fuel tanks, ECM, or a sensor pod that reveals UFO details sooner.
+  - **Named pilots (decided):** every craft has a pilot with a callsign, a portrait and a voice set.
+    - Pilots gain experience: better evasion, faster reactions in the range-band fight, and perks such as "steady lock" and "ace".
+    - Pilots get fatigued and wounded. When a craft goes down, a pilot can eject and be killed, captured, or rescued in a recovery mission.
+    - Dead pilots go on the memorial wall.
+- **Air combat (decided: range-band minigame):**
   - A short real-time-with-pause engagement, usually under 60 seconds.
   - **Range bands:** close, medium and long. Each weapon has an effective band.
   - **Commands:** close in, hold range, break off, or use a consumable (countermeasure, afterburner, target lock).
@@ -533,7 +555,7 @@ Other mechanics that echo the Chryssalid cascade: **cocooned civilians** on maps
 ### 8.4 Research and engineering
 
 - **Staff:** scientists and engineers, with Labs and Workshops limiting capacity.
-- **Tree shape:** conventional weapons, then **laser**-class, then **plasma**-class, then late exotic weapons. Armor goes from ballistic vests to composite plate, powered frames and late-game flight or cloaking suits. Medical research covers trauma kits, surgery, implant extraction, Husk reversal, stims and therapy. Vehicles: drones, then tracked robots, then mech frames as a stretch goal.
+- **Tree shape:** conventional weapons, then **laser**-class, then **plasma**-class, then late exotic weapons. Armor goes from ballistic vests to composite plate, powered frames and late-game flight or cloaking suits. Medical research covers trauma kits, surgery, implant extraction, Husk reversal, stims and therapy. Vehicles: drones, then tracked robots and their heavy variant (§6.6). Mech frames are a stretch goal.
 - **Hard gates:**
   - Recovered artifacts are required for breakthroughs, so you need to capture weapons and power sources.
   - **Live captures are required for story progression** (from the original). Specific ranks unlock decoders, nest locations and the endgame.
@@ -718,8 +740,8 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 4. ~~**Mid-campaign revelation**~~: decided, human betrayal by Meridian (see §3.5).
 5. ~~**Tone**~~: decided, a full horror lean (see §3.4).
 6. ~~**Psionics**~~: decided, alien implants (see §6.3.1).
-7. **Ground vehicles and mechs:** in for launch, or a stretch goal?
-8. **Air combat depth:** the proposed range-band minigame, or a simpler command-and-auto-resolve?
+7. ~~**Ground vehicles and mechs**~~: decided, drones and tracked robots at launch, mechs as a stretch goal (see §6.6).
+8. ~~**Air combat depth**~~: decided, the range-band minigame with hardpoints and named pilots (see §8.2).
 9. ~~**Engine**~~: decided, Godot 4, with Mac and PC as first-class platforms (see §14).
 10. **Name and identity:** the final title, the force's name, insignia and slang. Run a trademark check before any public release. Never use "Space Marine" as an in-game unit or faction name: Games Workshop's registration covers games (see the film/TV research notes). We use the phrase in these documents only to describe the genre.
 11. **Repository licensing:** the repo is public, but no license has been chosen yet. Options: all rights reserved (the current default), CC BY-NC for documents, or an open-source license for code.
@@ -747,3 +769,7 @@ Goal: **download, double-click, play** on both Mac and PC. No installers to conf
 | D13 | **Roster** of about 15–30, capped by Barracks capacity; recruit pool scales with regional Confidence (§6.5) | 2026-12-11 | |
 | D14 | **Campaign start:** a single base in a region the player chooses, each region with a bonus (§4.1) | 2026-12-11 | |
 | D15 | **Playable prologue** ("First Response"); its survivors become PDC's first veterans (§4.1) | 2026-12-11 | |
+| D16 | **Vehicles:** recon and support drones plus tracked combat robots at launch; mechs are a stretch goal (§6.6) | 2026-12-11 | |
+| D17 | **Air combat:** the range-band minigame with auto-resolve (§8.2) | 2026-12-11 | |
+| D18 | **Interceptors** have hardpoints and **named pilots** who gain experience, get wounded, die and are remembered (§8.2) | 2026-12-11 | |
+| D19 | **Dropship** gives limited support (flare, supply drop or gun run) and can be driven off by anti-air aliens (§5.7) | 2026-12-11 | |
