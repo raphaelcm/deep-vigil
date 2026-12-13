@@ -12,14 +12,8 @@ const Pathing = preload("res://sim/pathing.gd")
 const CoverCalc = preload("res://sim/cover.gd")
 const Sound = preload("res://view/sound.gd")
 const EndScreen = preload("res://view/end_screen.gd")
+const Look = preload("res://view/look/floodlight.gd")
 
-const C_FLOOR := Color(0.30, 0.31, 0.27)
-const C_FLOOR_ALT := Color(0.33, 0.34, 0.29)
-const C_WALL := Color(0.52, 0.55, 0.58)
-const C_LOW := Color(0.62, 0.56, 0.42)
-const C_CRATE := Color(0.55, 0.42, 0.25)
-const C_CONTAINER := Color(0.30, 0.38, 0.28)
-const C_VIGIL := Color(0.55, 0.65, 0.35)
 const C_WHISPER := Color(0.25, 0.85, 0.95)
 const C_RATTLER := Color(0.62, 0.30, 0.95)
 const C_PHOSPHOR := Color(0.55, 1.0, 0.55)
@@ -29,8 +23,6 @@ const C_BANKED := Color(0.45, 1.0, 0.55, 0.30)  # tiles already paid for this tu
 const C_PREVIEW := Color(1.0, 0.75, 0.25)
 const C_EVAC := Color(0.95, 0.85, 0.30)  # evac zone paint
 const BAND_COLORS := [Color(0.3, 0.85, 1.0, 0.26), Color(0.3, 0.85, 1.0, 0.13), Color(1.0, 0.8, 0.3, 0.09), Color(1.0, 0.6, 0.25, 0.05)]
-const WALL_H_FULL := 1.6
-const WALL_H_HALF := 0.6
 
 var battle
 var selected = null
@@ -85,7 +77,7 @@ func focus_on(t: Vector2i, instant := false) -> void:
 		cam_pivot.position = cam_focus
 		cam_focus = null
 
-var floor_mm: MultiMesh
+var look  # view/look/floodlight.gd: light, materials, fog of war, world geometry (its contract is in that file)
 var overlay_mm: MultiMesh
 var wall_nodes := {}
 var obj_nodes := {}
@@ -146,21 +138,8 @@ func _mat(c: Color, unshaded := false, alpha := false) -> StandardMaterial3D:
 
 
 func _build_env() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.03, 0.04, 0.05)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.6, 0.65)
-	env.ambient_light_energy = 0.55
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, 35, 0)
-	sun.light_energy = 1.1
-	sun.light_color = Color(1.0, 0.92, 0.8)
-	sun.shadow_enabled = true
-	add_child(sun)
+	look = Look.new()
+	add_child(look)
 
 
 func _build_camera() -> void:
@@ -201,23 +180,8 @@ func _update_camera() -> void:
 
 func _build_map() -> void:
 	var m: TacMap = battle.map
-	floor_mm = MultiMesh.new()
-	floor_mm.transform_format = MultiMesh.TRANSFORM_3D
-	floor_mm.use_colors = true
-	var tile := BoxMesh.new()
-	tile.size = Vector3(0.97, 0.1, 0.97)
-	var fm := _mat(Color.WHITE)
-	fm.vertex_color_use_as_albedo = true
-	fm.vertex_color_is_srgb = true
-	tile.material = fm
-	floor_mm.mesh = tile
-	floor_mm.instance_count = m.width * m.height
-	for y in range(m.height):
-		for x in range(m.width):
-			floor_mm.set_instance_transform(m.idx(Vector2i(x, y)), Transform3D(Basis(), Vector3(x + 0.5, -0.05, y + 0.5)))
-	var fmi := MultiMeshInstance3D.new()
-	fmi.multimesh = floor_mm
-	add_child(fmi)
+	look.build_map(m)
+	look.wall_lookup = wall_nodes
 
 	overlay_mm = MultiMesh.new()
 	overlay_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -263,65 +227,17 @@ func _wall_key(t: Vector2i, s: String) -> String:
 
 
 func _add_wall(t: Vector2i, s: String, kind: int) -> void:
-	var h := WALL_H_FULL if kind == TacMap.Cover.FULL else WALL_H_HALF
-	var mi := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(1.0, h, 0.14) if s == "n" else Vector3(0.14, h, 1.0)
-	box.material = _mat(C_WALL if kind == TacMap.Cover.FULL else C_LOW)
-	mi.mesh = box
-	mi.position = Vector3(t.x + 0.5, h / 2.0, t.y) if s == "n" else Vector3(t.x, h / 2.0, t.y + 0.5)
-	add_child(mi)
-	wall_nodes[_wall_key(t, s)] = mi
+	wall_nodes[_wall_key(t, s)] = look.make_wall(t, s, kind)
 
 
 func _add_obj(t: Vector2i, kind: int) -> void:
-	var mi := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	if kind == TacMap.Cover.FULL:
-		box.size = Vector3(0.96, 1.4, 0.96)
-		box.material = _mat(C_CONTAINER)
-	else:
-		box.size = Vector3(0.75, 0.6, 0.75)
-		box.material = _mat(C_CRATE)
-	mi.mesh = box
-	mi.position = Vector3(t.x + 0.5, box.size.y / 2.0, t.y + 0.5)
-	add_child(mi)
-	obj_nodes[t] = mi
+	obj_nodes[t] = look.make_obj(t, kind)
 
 
 func _build_units() -> void:
 	for u in battle.units:
 		var root := Node3D.new()
-		var mi := MeshInstance3D.new()
-		if u.kind == "soldier":
-			var cap := CapsuleMesh.new()
-			cap.radius = 0.26
-			cap.height = 1.25
-			cap.material = _mat(C_VIGIL)
-			mi.mesh = cap
-			mi.position.y = 0.625
-		elif u.kind == "whisperer":
-			var cap2 := CapsuleMesh.new()
-			cap2.radius = 0.22
-			cap2.height = 0.95
-			var wm := _mat(Color(0.05, 0.06, 0.08))
-			wm.emission_enabled = true
-			wm.emission = C_WHISPER
-			wm.emission_energy_multiplier = 0.6
-			cap2.material = wm
-			mi.mesh = cap2
-			mi.position.y = 0.475
-		else:
-			var body := BoxMesh.new()
-			body.size = Vector3(0.35, 0.35, 0.9)
-			var rm := _mat(Color(0.05, 0.04, 0.07))
-			rm.emission_enabled = true
-			rm.emission = C_RATTLER
-			rm.emission_energy_multiplier = 0.7
-			body.material = rm
-			mi.mesh = body
-			mi.position.y = 0.2
-		root.add_child(mi)
+		root.add_child(look.make_unit_body(u))
 		var lbl := Label3D.new()
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lbl.no_depth_test = true
@@ -407,24 +323,7 @@ func _refresh_all() -> void:
 
 
 func _refresh_fog() -> void:
-	var m: TacMap = battle.map
-	for y in range(m.height):
-		for x in range(m.width):
-			var t := Vector2i(x, y)
-			var base := C_FLOOR if (x + y) % 2 == 0 else C_FLOOR_ALT
-			var c := base
-			if not battle.vigil_seen.has(t):
-				c = Color(0.0, 0.0, 0.0)
-			elif not battle.vigil_visible.has(t):
-				c = base.darkened(0.72)
-			floor_mm.set_instance_color(m.idx(t), c)
-	for key in wall_nodes:
-		var parts: PackedStringArray = key.split(",")
-		var t := Vector2i(int(parts[0]), int(parts[1]))
-		var other := t + (Vector2i(0, -1) if parts[2] == "n" else Vector2i(-1, 0))
-		wall_nodes[key].visible = battle.vigil_seen.has(t) or battle.vigil_seen.has(other)
-	for t in obj_nodes:
-		obj_nodes[t].visible = battle.vigil_seen.has(t)
+	look.apply_fog(battle.vigil_seen, battle.vigil_visible)
 
 
 func _refresh_units() -> void:
@@ -438,6 +337,7 @@ func _refresh_units() -> void:
 			lbl.visible = false
 			continue
 		var sp: Vector2i = shown[u.id]["pos"]
+		look.set_unit_alive(u.id, shown[u.id]["alive"])
 		if not shown[u.id]["alive"]:
 			node.visible = battle.vigil_seen.has(sp)
 			node.rotation_degrees = Vector3(0, 0, 90)

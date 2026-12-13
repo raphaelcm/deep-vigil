@@ -17,6 +17,13 @@ Optional user arguments go after `--`:
 
 For example: `Godot --path game -- --seed=3 --shot=/tmp/dv.png --demo`
 
+Frame time of the real view, and a screenshot of the world with no overlay:
+
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --path game res://tools/bench_view.tscn -- --seed=3 --bench=600
+/Applications/Godot.app/Contents/MacOS/Godot --path game res://tools/bench_view.tscn -- --seed=3 --look-shot=/tmp/world.png
+```
+
 ## Tests
 
 The simulation core has headless tests:
@@ -83,6 +90,8 @@ The simulation and the presentation are strictly separated (SPEC §10.3).
 | `sim/battle.gd` (the tactical sim) | Commands (incl. `extract` from an evac zone) | Battle state; an event list per command | Rendering, input, Nodes |
 | `sim/ai.gd` | A perception-filtered view built by the battle | Commands only | The true positions of soldiers it hasn't perceived |
 | `view/sound.gd` | Sound names and world positions from the view | Its own audio players | Battle state, rendering, input |
+| `view/look/floodlight.gd` (the look: light, materials, fog of war, atmosphere) | Map geometry when building; unit id, kind and side; the squad's fog sets | Its own nodes, and the wall, object and unit-body nodes it hands the view | Sim state, camera, the gameplay overlays (move bands, rings, labels, tracers), HUD, playback timing, sound |
+| `tools/bench_view.gd` | `--seed`, `--bench=N` or `--look-shot=path` | One `VIEW_BENCH` JSON line, or a screenshot with nothing selected | The view's code (it only moves the camera) |
 | `view/*` (presentation) | Battle state (read-only) and events | Commands, through the battle's public API | Battle internals (it never mutates the sim directly) |
 
 Every sim script is a plain `RefCounted` with no scene tree. That keeps it testable headless, and later usable for replays and rewind.

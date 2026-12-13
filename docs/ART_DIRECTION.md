@@ -18,6 +18,22 @@
 
 That is a description of qualities, not a spec, and the design must be original: no copying of the film prop's layout, labels or markings. Whether the hidden-movement screen borrows this tracker look is open.
 
+## In the game (2026-12-13)
+
+Floodlight now drives the tactical view: `game/view/look/floodlight.gd`, with its contract in its header. The lab's look carried over, with these choices where mood and readability collided. Readability won each time:
+
+| Lab element | In the game | Why |
+|---|---|---|
+| Helmet torch cone ("the cone *is* what they see") | **Dropped** | Units have no facing and vision is all-round line of sight. A cone would teach a rule the game doesn't have. |
+| Remembered areas: desaturated, dim, but still lit | **Unlit**: flat, cold, dim, whatever lamps are near | A lamp must never make old information look current. Fog of war is a material state, not lighting. |
+| Mist over everything | Mist **only over tiles the squad sees now**, drawn under the move overlay | Keeps the void void, and never veils move bands. |
+| Filmic tonemap, -15% saturation | **Linear, exposure 1, no grading** | Grading also changed the overlays' colours (move bands, rings, labels). Brightness moved into the lights. |
+| Metallic trims | Matte | With nothing to reflect, metal tops read as holes. |
+| Sodium and emergency lamps placed by hand | Placed from the map (full walls, spaced out); a lamp dies with its wall | No lamp data in the sim; same seed, same lighting. |
+| Suit lamps, alien glow, hazard stripes on half cover | Kept as-is; aliens' glow goes out when they die | These are the readability rules that make the dark work. |
+
+Placeholder bodies (capsules, a box) stay. Frame time on the M3: GPU about 1.4–1.8 ms per frame (gray-box: 0.7 ms).
+
 ---
 
 **Original recommendation (before the decision):** **A (Floodlight)** for the world. Use **B (Phosphor)** as the tracker and hidden-movement view, which SPEC §9 already calls for. Keep **C (Dither)** in reserve: it is a filter you can switch on later if mixed-source assets stop matching. Section 6 explains why. The decision is yours.
