@@ -194,7 +194,7 @@ func _on_mission_over(result: Dictionary) -> void:
 					lines.append(["%s: %s, %d/%d HP, %d kill%s." % [Flow.ranked(s), "got out on the dropship" if e.get("extracted", false) else "came home",
 						int(e["hp_end"]), int(e["hp_start"]), int(e["kills"]), "" if int(e["kills"]) == 1 else "s"], Ui.C_TEXT])
 				elif e.get("left_behind", false):
-					lines.append(["%s: left behind." % Flow.ranked(s), Ui.C_BAD])
+					lines.append(["%s: captured, left behind when the dropship lifted off." % Flow.ranked(s), Ui.C_BAD])
 				else:
 					lines.append(["%s: did not come home." % Flow.ranked(s), Ui.C_BAD])
 	lines.append(["", Ui.C_DIM])
@@ -290,7 +290,7 @@ func _ending() -> void:
 	for s in dead:
 		var by: String = s["death"]["killed_by"]
 		left.add_child(Ui.label("✝ %s · %s · %s" % [Flow.ranked(s), _record(s),
-			"left behind" if by == "left_behind" else "killed " + Flow.cause_of_death(by)], 16))
+			Flow.fate(by)], 16))
 	var right := Ui.vbox(cols, 6)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_child(Ui.heading("Who came home"))

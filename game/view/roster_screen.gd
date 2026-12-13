@@ -144,7 +144,7 @@ func _memorial(parent: Control) -> void:
 		row.add_child(n)
 		row.add_child(Ui.label("%s · %d mission%s · %d kill%s · %s in week %d%s" % [s["class"],
 			int(s["missions"]), "" if int(s["missions"]) == 1 else "s", int(s["kills"]), "" if int(s["kills"]) == 1 else "s",
-			"left behind" if by == "left_behind" else "killed " + Flow.cause_of_death(by), int(d["day"]) / 7 + 1,
+			Flow.fate(by), int(d["day"]) / 7 + 1,
 			(", alongside " + ", ".join(mates)) if not mates.is_empty() else ""], 15, Ui.C_DIM))
 
 

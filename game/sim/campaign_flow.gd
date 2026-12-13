@@ -161,7 +161,7 @@ func soldier_text(e: Dictionary) -> String:
 		"death":
 			var by: String = e["killed_by"]
 			if by == "left_behind":
-				return "Left behind: %s did not make the dropship." % who
+				return "Captured: %s was left behind when the dropship lifted off." % who
 			return "Killed in action: %s, %s." % [who, cause_of_death(by)]
 		"wound":
 			return "Wounded: %s lost %d HP, out for %d days." % [who, int(e["hp_lost"]), int(e["days"])]
@@ -175,14 +175,21 @@ func soldier_text(e: Dictionary) -> String:
 	return ""
 
 
-## "by a rattler", "by friendly fire", "left behind" (MissionResult killed_by).
-static func cause_of_death(killed_by: String) -> String:
+## How a soldier on the memorial was lost, from MissionResult killed_by: "killed by a rattler",
+## "killed by friendly fire", or "captured (left behind)" (creator, 2026-12-13: a soldier left behind
+## at take-off is captured, effectively dead; a rescue mission may come later).
+static func fate(killed_by: String) -> String:
 	match killed_by:
 		"soldier":
-			return "by friendly fire"
+			return "killed by friendly fire"
 		"left_behind":
-			return "left behind"
-	return "by a " + killed_by
+			return "captured (left behind)"
+	return "killed by a " + killed_by
+
+
+## The "by ..." half of a death line: "by a rattler", "by friendly fire".
+static func cause_of_death(killed_by: String) -> String:
+	return "by friendly fire" if killed_by == "soldier" else "by a " + killed_by
 
 
 # ---------------------------------------------------------------- persistence

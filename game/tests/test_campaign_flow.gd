@@ -84,7 +84,8 @@ func test_evacuation() -> void:
 			{"roster_id": 1, "alive": false, "hp_start": 8, "hp_end": 4, "kills": 0, "shots": 1, "hits": 0, "killed_by": "left_behind", "extracted": false, "left_behind": true}]}
 	var ev: Array = f.finish(r)
 	var texts: Array = ev.map(func(e): return e["text"])
-	t.check(texts.any(func(x): return x.begins_with("Left behind:")), "flow: a soldier left behind is reported as left behind")
+	t.check(texts.any(func(x): return x.begins_with("Captured:")), "flow: a soldier left behind is reported as captured")
+	t.check(Flow.fate("left_behind") == "captured (left behind)" and Flow.fate("rattler") == "killed by a rattler", "flow: memorial fates")
 	t.check(texts.any(func(x): return "EVACUATED" in x), "flow: the campaign calls an evacuation an evacuation")
 	t.check(f.campaign.missions_lost == 1 and f.roster.memorial().size() == 1, "flow: an evacuation is a lost mission; the left-behind are on the memorial")
 	t.check(f.campaign.items.has("rattler_corpse") and not f.campaign.items.has("alloy"), "flow: corpses in the dropship come home; site salvage does not")

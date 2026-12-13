@@ -202,6 +202,7 @@ Polish items noticed in play. Batched, not single-threaded.
   - **Left behind = captured** (creator, 2026-12-13): effectively dead. A mission to rescue a captured soldier may come later. A "rope" extraction (soldiers pulled up one by one) may come later; a soldier who leaves that way before the rest win gets no victory XP.
   - The Descent stays one shot, with a clear warning before launch, and the player chooses when to go.
   - Soldiers are called by callsign, or by surname until one is earned; the full "Surname "Callsign"" only as a header on a soldier's detail card. A callsign is never reused, not even a dead soldier's (when all are taken, a promoted soldier keeps the surname).
+  - A soldier left behind at take-off is **captured**, effectively dead; a rescue mission may come later. Campaign screens say "Captured" (MissionResult is unchanged: `killed_by` "left_behind").
   - No outside playtesters yet: build much more first.
 - Tone and how far the horror goes, within SPEC §3.4.
 - Difficulty targets.
