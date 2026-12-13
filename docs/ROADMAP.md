@@ -74,8 +74,8 @@ The boundary between a battle and the campaign. W-Soldiers produces it from a fi
 # Dictionary returned by battle.mission_result() once battle.winner != -1 ({} before that)
 {
   "outcome": "victory" | "evacuated" | "defeat",
-                                             # victory: no alien left on the map (some soldiers may have extracted first)
-                                             # evacuated: no soldier left on the map, at least one extracted (a lost field; deaths possible)
+                                             # victory: no alien left on the map
+                                             # evacuated: the dropship took off with at least one soldier aboard (a lost field)
                                              # defeat: every soldier dead
   "turns": int,
   "soldiers": [                              # one entry per soldier deployed
@@ -84,16 +84,17 @@ The boundary between a battle and the campaign. W-Soldiers produces it from a fi
       "kills": int,                          # enemies killed by shots, strays or grenades
       "shots": int, "hits": int,             # resolved shots incl. reaction fire; hits include grazes on the intended target
       "killed_by": String,                   # kind of the killer ("whisperer", "rattler", "soldier" = friendly fire); "" if alive
-      "extracted": bool }                    # left through an evac zone (always alive); false for soldiers still on the map at the end
+      "extracted": bool,                     # aboard the dropship when it took off (alive); false on a victory or defeat
+      "left_behind": bool }                  # outside the dropship when it took off: lost (alive false, killed_by "left_behind")
   ],
   "aliens_killed": { "<kind>": int },        # e.g. {"whisperer": 3, "rattler": 1}
-  "recovered": [ "<kind>_corpse" ],          # one per dead alien on a won field; [] on evacuated or defeat (the field was not held). Item ids are "<kind>_corpse" for now
+  "recovered": [ "<kind>_corpse" ],          # won field: one per dead alien; evacuated: only those lying inside the dropship; defeat: []. Item ids are "<kind>_corpse" for now
 }
 ```
 
 Battle input, symmetrically: `Battle.new(seed, setup_units, squad)` where `squad` is an optional array of **combat records** from `roster.squad_for(ids)`: `{roster_id, name, role, weapon, max_hp, aim, mobility, reactions}`. The battle reads only those fields and never sees the roster; at most 4 records (the map has 4 Vigil spawns). Without a squad the battle spawns its default squad exactly as before. `battle.squad_records` holds a copy of the squad given (`[]` for the default squad) so a replay header can record it; a replay of a roster battle must pass it back as `Battle.new(seed, true, header.squad)` (`replay.gd` still calls `Battle.new(seed)`: W-Playtest).
 
-**Evac (2026-12-13).** A Vigil soldier on a tile of an open evac zone can extract: `battle.extract(u)` (`can_extract(u)` to ask), which needs 1 pip, spends them all, and takes the soldier off the map alive (`u.extracted`; `u.on_map()` is false). Extracted soldiers can't be seen, shot or remembered by aliens. Zones are data in `battle.evac_zones`: `{id, kind, tiles, open}`; today one zone, kind `"start"`, the tiles around the spawns, always open, derived from the seed (no RNG drawn), so replay headers don't carry it. Later kinds (a distant zone to reach, a zone to clear or create) are more entries, or an `open` flag the battle flips; `extract` only asks whether the soldier's tile is in an open zone. If a mission spec ever picks zones, they become a battle input and ride in the replay header like `squad`. Consumers today: the roster treats an extracted soldier as a survivor (survival XP, wounds, fatigue; no victory XP on an evacuation); the campaign treats `"evacuated"` as a lost mission (its per-death confidence penalty already rewards getting people out). W-Campaign UI: show "EVACUATED", not "DEFEAT", and say who got out.
+**Evac (2026-12-13, creator's model).** The squad lands in a Vigil craft; its inside is an evac zone. Extraction is the craft taking off: `battle.take_off()` (`can_take_off()` to ask: Vigil's turn, at least one soldier aboard; it costs no pips, it is the craft's act). It ends the mission at once: soldiers inside are extracted (`u.extracted`), soldiers outside are left behind and lost (`u.left_behind`, `alive` false), alien corpses inside come home. `battle.is_aboard(u)` says who would go. Zones are data in `battle.evac_zones`: `{id, kind, tiles, open}`. Today one zone: id `"dropship"`, kind `"craft"`, the tiles around the spawns, always open, derived from the seed (no RNG drawn), so replay headers don't carry it. Later: a `"rope"` kind (a hovering ship pulls soldiers up one at a time; only those pulled up, and what they carry, get out; a soldier pulled up early gets no victory XP if the rest win: creator), a craft that lands somewhere distant, or a zone to clear first (`open` false until then). If a mission spec ever picks zones, they become a battle input and ride in the replay header like `squad`. Consumers today: the roster treats an extracted soldier as a survivor (survival XP, wounds, fatigue; no victory XP on an evacuation) and a left-behind one as dead; the campaign treats `"evacuated"` as a lost mission (its per-death confidence penalty already rewards getting people out). W-Campaign UI: show "EVACUATED", not "DEFEAT"; say who got out and who was left behind.
 
 **Difficulty is not a battle input yet.** `campaign.launch()` returns a tier 1–6, but the battle always spawns the same 6 aliens. Deciding what a tier means (alien count, kinds, stats) is balance and content work, so it belongs with W-Balance/W-Content, not to the roster; when it lands it becomes a fourth `Battle.new` argument and is echoed in `MissionResult`. Fields may be added; existing fields don't change meaning without updating this section.
 
@@ -163,7 +164,7 @@ Polish items noticed in play. Batched, not single-threaded.
 - Action pips are still unclear to the creator (revisit after playtest feedback).
 - Overwatch: the always-on orange "blocker" lines were cut 2026-12-13 (creator: confusing). The held-shot beams and banner, shown only when a soldier actually holds fire, stay.
 - Pacing: playback was too fast (creator, 2026-12-13). All beats now run through `PACE` in `view/main.gd`; slowed once. Re-check in play.
-- Evac variants (creator idea, not critical path): start zone doubles as evac (**built 2026-12-13**); a distant evac zone to reach; an evac zone the squad must clear or create. `battle.evac_zones` is data so these slot in.
+- Evac variants (creator idea, not critical path): start zone doubles as evac (**built 2026-12-13** as the landed dropship); a distant evac zone to reach; an evac zone the squad must clear or create. `battle.evac_zones` is data so these slot in.
 - Tight squads block a lot of overwatch: is the 8-tile stray overshoot too punishing?
 - Synthesized sounds need a listening pass (levels, harshness).
 - Dread screen is plain black; needs art (W-Dread).
@@ -175,6 +176,7 @@ Polish items noticed in play. Batched, not single-threaded.
   - Interception, interceptor building and base building stay out of the first campaign; they come back with the air war (M5).
   - The campaign moves in weekly turns, not a real-time globe.
   - Missions get an evac zone: survivors can be pulled out, so a lost mission need not be a wipe (SPEC §5.7). One evac type first (the start zone); variants are in the feel backlog.
+  - **Evac is a landed craft** (creator, 2026-12-13): extraction is the craft taking off; whatever and whoever is inside goes, everyone outside is left behind and lost. Corpses inside the craft come home. A "rope" extraction (soldiers pulled up one by one) may come later; a soldier who leaves that way before the rest win gets no victory XP.
   - The Descent stays one shot, with a clear warning before launch, and the player chooses when to go.
   - No outside playtesters yet: build much more first.
 - Tone and how far the horror goes, within SPEC §3.4.

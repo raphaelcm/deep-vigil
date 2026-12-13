@@ -24,7 +24,8 @@ var pips: int = 0
 var move_credit: float = 0.0  # tiles already paid for by a movement pip but not yet walked (this turn only)
 var overwatch: int = 0
 var alive: bool = true
-var extracted: bool = false  # left the map through an evac zone, alive (Battle.extract)
+var extracted: bool = false  # aboard the craft when it took off: alive and out (Battle.take_off)
+var left_behind: bool = false  # outside the craft when it took off: lost (alive is false)
 
 # Mission bookkeeping (read by Battle.mission_result; no effect on combat).
 var roster_id: int = -1   # soldier record this unit was built from; -1 for the default squad and aliens

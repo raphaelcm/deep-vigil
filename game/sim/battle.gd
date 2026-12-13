@@ -1,6 +1,6 @@
 extends RefCounted
 ## The tactical simulation.
-## Reads: commands (move, shoot, grenade, overwatch, extract, end_turn).
+## Reads: commands (move, shoot, grenade, overwatch, take_off, end_turn).
 ## Writes: battle state, and returns an ordered event list for each command.
 ## Does NOT touch: rendering, input, or the scene tree.
 
@@ -44,10 +44,11 @@ var winner: int = -1
 var command_log: Array = []
 var squad_records: Array = []        # the squad input as given (copy); [] for the default squad. Replay headers record it.
 ## Evac zones, as data. Each: {"id": String, "kind": String, "tiles": Array[Vector2i], "open": bool}.
-## A Vigil soldier standing on a tile of an open zone may extract (see extract()). Today the only kind is
-## "start": the tiles around the squad's spawn, open from the first turn. Later kinds (a distant zone to
-## reach, a zone to clear or create) are more entries here with their own tiles and an `open` flag the
-## battle flips; extract() only asks "is this tile in an open zone?".
+## kind says how the zone extracts. Today the only kind is "craft": a landed Vigil craft whose tiles are its
+## inside; take_off() extracts whatever is inside and ends the mission (creator, 2026-12-13). The one zone is
+## the dropship the squad landed in (id "dropship", around the spawns). A later "rope" kind (a hovering ship
+## pulling soldiers up one at a time) would extract per soldier. Where a zone is (at the start, distant) and
+## whether it is usable yet (`open`: a zone to clear or create) are separate from its kind.
 var evac_zones: Array = []
 var vigil_visible: Dictionary = {}   # tiles currently seen by Vigil
 var vigil_seen: Dictionary = {}      # tiles ever seen by Vigil (remembered)
@@ -70,7 +71,7 @@ func _init(seed: int = 1, setup_units: bool = true, squad: Array = []) -> void:
 		else:
 			_spawn_roster_squad(gen["vigil_spawns"], squad)
 		_spawn_aliens(gen["alien_spawns"])
-		evac_zones = [start_zone(map, gen["vigil_spawns"])]
+		evac_zones = [dropship_zone(map, gen["vigil_spawns"])]
 		_begin_side(Unit.Side.VIGIL)
 		update_vision()
 
@@ -159,9 +160,9 @@ func _spawn_aliens(spawns: Array) -> void:
 		add_unit(u)
 
 
-## The "start" evac zone: every walkable tile in the box around the spawn points, grown by one.
+## The craft the squad landed in: every walkable tile in the box around the spawn points, grown by one.
 ## Draws no RNG, so adding it changed no existing battle.
-static func start_zone(m: TacMap, spawns: Array) -> Dictionary:
+static func dropship_zone(m: TacMap, spawns: Array) -> Dictionary:
 	var lo: Vector2i = spawns[0]
 	var hi: Vector2i = spawns[0]
 	for t in spawns:
@@ -173,7 +174,7 @@ static func start_zone(m: TacMap, spawns: Array) -> Dictionary:
 			var t := Vector2i(x, y)
 			if m.in_bounds(t) and m.walkable(t):
 				tiles.append(t)
-	return {"id": "start", "kind": "start", "tiles": tiles, "open": true}
+	return {"id": "dropship", "kind": "craft", "tiles": tiles, "open": true}
 
 
 # ---------------------------------------------------------------- queries
@@ -186,9 +187,18 @@ func evac_zone_at(t: Vector2i) -> Dictionary:
 	return {}
 
 
-## Whether this soldier can extract now: Vigil's turn, on an open evac tile, at least one pip left.
-func can_extract(u: Unit) -> bool:
-	return _can_act(u) and u.side == Unit.Side.VIGIL and u.pips >= 1 and not evac_zone_at(u.pos).is_empty()
+## Whether this soldier is inside an open craft (would leave with it).
+func is_aboard(u: Unit) -> bool:
+	if not u.on_map() or u.side != Unit.Side.VIGIL:
+		return false
+	var z := evac_zone_at(u.pos)
+	return not z.is_empty() and z["kind"] == "craft"
+
+
+## Whether the craft can take off now: Vigil's turn, mission running, at least one soldier aboard.
+## Costs no pips: it is the craft's act, not a soldier's.
+func can_take_off() -> bool:
+	return winner == -1 and side == Unit.Side.VIGIL and living(Unit.Side.VIGIL).any(func(u): return is_aboard(u))
 
 
 func unit_at(t: Vector2i) -> Unit:
@@ -465,22 +475,35 @@ func grenade(u: Unit, t: Vector2i) -> Array:
 	return ev
 
 
-## Extraction: a soldier on an open evac tile leaves the map, alive. Needs one pip and spends them all
-## (it is that soldier's last act of the mission). The battle ends when no soldier is left on the map.
-## Events: "extract", then "game_over" if that was the last soldier.
-func extract(u: Unit) -> Array:
-	if not can_extract(u):
+## Take-off: the landed craft lifts off and the mission ends at once. Whatever is inside the craft (the
+## tiles of an open "craft" evac zone) is extracted; whoever is outside is left behind and lost.
+## Reads: soldier positions, evac_zones, where dead aliens lie. Writes: extracted / alive / left_behind /
+## killed_by on soldiers, winner, command_log. Does NOT touch: the RNG, the map, alien state.
+## Events: one "take_off" {zone, aboard: [ids], left_behind: [ids], recovered: ["<kind>_corpse"]}, then "game_over".
+func take_off() -> Array:
+	if not can_take_off():
 		return []
-	command_log.append(["extract", u.id])
-	var zone := evac_zone_at(u.pos)
-	u.extracted = true
-	u.pips = 0
-	u.move_credit = 0.0
-	u.overwatch = 0
-	var ev: Array = [{"type": "extract", "unit": u.id, "tile": u.pos, "zone": zone["id"]}]
+	command_log.append(["take_off"])
+	var aboard_ids: Array = []
+	var left_ids: Array = []
+	var zone: Dictionary = {}
+	for u in living(Unit.Side.VIGIL):
+		if is_aboard(u):
+			zone = evac_zone_at(u.pos)
+			u.extracted = true
+			aboard_ids.append(u.id)
+		else:
+			u.alive = false
+			u.left_behind = true
+			u.killed_by = "left_behind"
+			u.overwatch = 0
+			left_ids.append(u.id)
+		u.pips = 0
+		u.move_credit = 0.0
+	winner = Unit.Side.ALIEN  # the field is the aliens'; outcome() says "evacuated"
 	update_vision()
-	ev.append_array(_check_winner())
-	return ev
+	return [{"type": "take_off", "zone": zone["id"], "aboard": aboard_ids, "left_behind": left_ids,
+		"recovered": _recovered()}, {"type": "game_over", "winner": winner, "outcome": outcome()}]
 
 
 func set_overwatch(u: Unit) -> Array:
@@ -700,8 +723,8 @@ func _damage(target: Unit, amount: int, source: Unit) -> Array:
 
 # ---------------------------------------------------------------- mission result
 
-## "" while the battle runs; then "victory" (no alien left on the map), "evacuated" (no soldier left on
-## the map and at least one got out through an evac zone) or "defeat" (every soldier dead).
+## "" while the battle runs; then "victory" (no alien left on the map), "evacuated" (the craft took off
+## with at least one soldier aboard) or "defeat" (every soldier dead).
 func outcome() -> String:
 	if winner == -1:
 		return ""
@@ -720,18 +743,27 @@ func mission_result() -> Dictionary:
 		return {}
 	var soldiers: Array = []
 	var killed: Dictionary = {}
-	var recovered: Array = []
 	for u in units:
 		if u.side == Unit.Side.VIGIL:
 			soldiers.append({"roster_id": u.roster_id, "alive": u.alive, "hp_start": u.hp_start,
 				"hp_end": max(u.hp, 0), "kills": u.kills, "shots": u.shots, "hits": u.hits,
-				"killed_by": u.killed_by, "extracted": u.extracted})
+				"killed_by": u.killed_by, "extracted": u.extracted, "left_behind": u.left_behind})
 		elif not u.alive:
 			killed[u.kind] = int(killed.get(u.kind, 0)) + 1
-			if winner == Unit.Side.VIGIL:
-				recovered.append(u.kind + "_corpse")
 	return {"outcome": outcome(), "turns": turn,
-		"soldiers": soldiers, "aliens_killed": killed, "recovered": recovered}
+		"soldiers": soldiers, "aliens_killed": killed, "recovered": _recovered()}
+
+
+## What comes home: every dead alien on a won field; after a take-off, only those lying inside the craft;
+## nothing on a defeat.
+func _recovered() -> Array:
+	var out: Array = []
+	var o := outcome()
+	for u in units:
+		if u.side == Unit.Side.ALIEN and not u.alive:
+			if o == "victory" or (o == "evacuated" and not evac_zone_at(u.pos).is_empty()):
+				out.append(u.kind + "_corpse")
+	return out
 
 
 func _terrain_edge(tile: Vector2i, s: String, amount: int) -> Dictionary:

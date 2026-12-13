@@ -12,7 +12,7 @@ Optional user arguments go after `--`:
 - `--seed=N` picks the map. The default is 7.
 - `--shot=/path/out.png` saves a screenshot and quits.
 - Add `--demo` to also play one move and an alien turn, then save a second screenshot (`out_2.png`).
-- `--demo-evac` captures two soldiers extracting from the start zone (`out.png`, `out_lift.png`, `out_after.png`).
+- `--demo-evac` captures a take-off with one soldier left outside: the question (`out.png`), the lift (`out_lift.png`), the field after (`out_after.png`) and the end screen (`out_end.png`).
 - Use `--demo-overwatch` instead to show a held overwatch shot, or `--demo-hidden` to capture the hidden-movement screen during the alien turn.
 
 For example: `Godot --path game -- --seed=3 --shot=/tmp/dv.png --demo`
@@ -44,7 +44,7 @@ The simulation core has headless tests:
 | **1** / **2** | Shot mode: snap (1 pip) or aimed (2 pips) |
 | **G**, then click a tile | Throw a grenade (1 pip). The blast radius is previewed |
 | **O** | Overwatch: reserve all remaining pips for reaction shots |
-| **X** | Extract: a soldier standing in the yellow EVAC zone leaves the mission alive (needs 1 pip; ends their part in the mission) |
+| **X**, then **X** again | Take off: the dropship (the yellow EVAC tiles the squad starts on) leaves and the mission ends. Soldiers inside go home; anyone outside is left behind. The first X shows who goes and who stays; Esc cancels |
 | **T** / **F** | Jump the camera to the next enemy in sight, with its odds / fire at it |
 | **Space** | End the turn |
 | Two-finger swipe, right- or middle-drag, **WASD**, screen edge | Pan |
@@ -87,7 +87,7 @@ The simulation and the presentation are strictly separated (SPEC §10.3).
 | `sim/tac_map.gd` (map state) | — | Tile, wall and object state | Units, rendering |
 | `sim/map_gen.gd` | A seed and a size | A new map, plus spawn lists | Battle state, rendering |
 | `sim/los.gd`, `sim/pathing.gd`, `sim/cover.gd` | The map (read-only) | Nothing (pure queries) | Any state |
-| `sim/battle.gd` (the tactical sim) | Commands (incl. `extract` from an evac zone) | Battle state; an event list per command | Rendering, input, Nodes |
+| `sim/battle.gd` (the tactical sim) | Commands (incl. `take_off` of the dropship) | Battle state; an event list per command | Rendering, input, Nodes |
 | `sim/ai.gd` | A perception-filtered view built by the battle | Commands only | The true positions of soldiers it hasn't perceived |
 | `view/sound.gd` | Sound names and world positions from the view | Its own audio players | Battle state, rendering, input |
 | `view/look/floodlight.gd` (the look: light, materials, fog of war, atmosphere) | Map geometry when building; unit id, kind and side; the squad's fog sets | Its own nodes, and the wall, object and unit-body nodes it hands the view | Sim state, camera, the gameplay overlays (move bands, rings, labels, tracers), HUD, playback timing, sound |

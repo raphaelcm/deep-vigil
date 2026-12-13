@@ -28,6 +28,7 @@ var battle
 var selected = null
 var shot_mode := "aimed"
 var grenade_mode := false
+var takeoff_armed := false  # X pressed once: the take-off question is up; X again lifts off
 var busy := false
 var hover := Vector2i(-1, -1)
 var search := {}
@@ -272,7 +273,7 @@ func _build_hud() -> void:
 	hud_hover = _hud_label(layer, Vector2(1180, 60), 16)
 	hud_log = _hud_label(layer, Vector2(1180, 560), 14)
 	hud_help = _hud_label(layer, Vector2(16, 866), 14)
-	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   X: extract (in EVAC)   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
+	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   X: take off (dropship)   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
 	hud_banner = _hud_label(layer, Vector2(560, 120), 40)
 	hud_banner.add_theme_color_override("font_color", C_WARN)
 	# Dread screen: covers the board while aliens act unseen. Black for now; art goes in the ColorRect.
@@ -331,7 +332,7 @@ func _refresh_units() -> void:
 		var node: Node3D = unit_nodes[u.id]
 		var lbl: Label3D = unit_labels[u.id]
 		if not shown.has(u.id):
-			shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive, "out": u.extracted}
+			shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive or u.left_behind, "out": u.extracted}
 		if shown[u.id].get("out", false):
 			node.visible = false
 			lbl.visible = false
@@ -450,9 +451,8 @@ func _refresh_hud() -> void:
 			lines.append("  + %.1f tiles of movement already paid for (green tiles; lost on overwatch or end of turn)" % u.move_credit)
 		lines.append("  Spend in any mix:  move %.1f tiles per pip  ·  snap shot 1  ·  aimed shot 2  ·  grenade 1" % u.mobility)
 		lines.append("  Overwatch (O) saves every pip left as a reaction shot.")
-		if not battle.evac_zone_at(u.pos).is_empty():
-			lines.append("  In the evac zone: X extracts %s (needs 1 pip; they leave the mission alive)." % _name_of(u.id) if u.pips >= 1
-				else "  In the evac zone: needs 1 pip to extract.")
+		if battle.is_aboard(u):
+			lines.append("  Aboard the dropship. X: take off and end the mission (anyone outside is left behind).")
 		lines.append("Weapon: %s   Click-to-shoot mode: %s (%d pip%s)%s" % [u.weapon["name"], shot_mode.to_upper(), Battle.shot_cost(shot_mode),
 			"s" if Battle.shot_cost(shot_mode) > 1 else "", "   [GRENADE: click a tile]" if grenade_mode else ""])
 		var targets: Array = battle.enemies_in_sight(u)
@@ -477,6 +477,10 @@ func _refresh_hud() -> void:
 		hud_banner.text = "EVACUATED" if battle.outcome() == "evacuated" else "SQUAD LOST"
 	else:
 		hud_banner.text = "" if not busy or battle.side == Unit.Side.VIGIL else "ALIEN ACTIVITY"
+	if takeoff_armed:
+		_banner(_take_off_prompt())
+	elif hud_banner.text != "":
+		_banner(hud_banner.text)  # re-size and re-centre whatever the banner says now
 	for l in [hud_unit, hud_hover, hud_log, hud_banner]:
 		l.visible = l.text != ""
 
@@ -630,6 +634,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_refresh_marks()
 			_refresh_hud()
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if takeoff_armed and event.keycode != KEY_X:
+			takeoff_armed = false
+			hud_banner.text = ""
+			hud_banner.visible = false
+			if event.keycode == KEY_ESCAPE:
+				return
 		match event.keycode:
 			KEY_Q:
 				cam_target_yaw -= 90.0
@@ -643,7 +653,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				if selected != null and selected.grenades > 0:
 					grenade_mode = not grenade_mode
 			KEY_X:
-				_do(battle.extract(selected) if selected != null else [])
+				if takeoff_armed:
+					takeoff_armed = false
+					hud_banner.visible = false
+					_do(battle.take_off())
+				elif battle.can_take_off() and not busy:
+					takeoff_armed = true
+					_refresh_hud()
+				return
 			KEY_O:
 				_do(battle.set_overwatch(selected) if selected != null else [])
 			KEY_TAB:
@@ -661,6 +678,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_end_turn()
 			KEY_ESCAPE:
 				grenade_mode = false
+				takeoff_armed = false
 		_refresh_overlay()
 		_refresh_hud()
 
@@ -676,6 +694,7 @@ func _mouse_tile(screen: Vector2) -> Vector2i:
 
 
 func _click(t: Vector2i) -> void:
+	takeoff_armed = false
 	if busy or battle.winner != -1 or battle.side != Unit.Side.VIGIL or not battle.map.in_bounds(t):
 		return
 	var occ = battle.unit_at(t)
@@ -740,7 +759,7 @@ func _end_turn() -> void:
 
 func _sync_shown() -> void:
 	for u in battle.units:
-		shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive, "out": u.extracted}
+		shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive or u.left_behind, "out": u.extracted}
 
 
 func _do(events: Array) -> void:
@@ -1000,8 +1019,8 @@ func _play(events: Array) -> void:
 				await _beat(TURN_SEC)
 				hud_banner.text = ""
 				hud_banner.visible = false
-			"extract":
-				await _extract_fx(e)
+			"take_off":
+				await _take_off_fx(e)
 			"game_over":
 				await _hide_hidden()
 				alien_phase = false
@@ -1016,28 +1035,38 @@ func _game_over_line(outcome: String) -> String:
 		return "AREA SECURE."
 	if outcome == "evacuated":
 		var out: Array = battle.units.filter(func(u): return u.side == Unit.Side.VIGIL and u.extracted)
-		var dead: Array = battle.units.filter(func(u): return u.side == Unit.Side.VIGIL and not u.alive)
-		var line := "%d made it out." % out.size()
-		if not dead.is_empty():
-			line += " %s did not." % ", ".join(dead.map(func(u): return _name_of(u.id)))
-		return line
+		return "The dropship is away. %d made it out." % out.size()
 	return "The squad is gone. Until the dark ends."
 
 
-## A soldier leaves through the evac zone: rises off the pad and is gone.
-func _extract_fx(e: Dictionary) -> void:
-	var u = battle.units[e["unit"]]
-	var node: Node3D = unit_nodes[u.id]
-	focus_on(e["tile"])
-	_log("%s extracts." % _name_of(u.id))
-	_float_text(e["tile"], "EXTRACTED", C_EVAC)
-	unit_labels[u.id].visible = false
-	var tw := create_tween()
-	tw.tween_property(node, "position", node.position + Vector3(0, 2.5, 0), 0.9 * PACE).set_ease(Tween.EASE_IN)
+## The dropship lifts off: everyone aboard rises with it; whoever is outside stays on the map, left behind.
+func _take_off_fx(e: Dictionary) -> void:
+	var aboard: Array = e["aboard"]
+	focus_on(battle.units[aboard[0]].pos if not aboard.is_empty() else selected.pos)
+	_log("The dropship lifts off with %s." % ", ".join(aboard.map(func(id): return _name_of(id))))
+	var tw := create_tween().set_parallel(true)
+	for id in aboard:
+		unit_labels[id].visible = false
+		tw.tween_property(unit_nodes[id], "position", unit_nodes[id].position + Vector3(0, 3.0, 0), 1.2 * PACE).set_ease(Tween.EASE_IN)
 	await tw.finished
-	shown[u.id]["out"] = true
-	node.visible = false
-	await _beat(0.3)
+	for id in aboard:
+		shown[id]["out"] = true
+		unit_nodes[id].visible = false
+	for id in e["left_behind"]:
+		_log("%s is left behind." % _name_of(id))
+	if not e["recovered"].is_empty():
+		_log("Recovered from the hold: %s." % ", ".join(e["recovered"].map(func(r): return r.replace("_", " "))))
+	await _beat(0.6)
+
+
+## The take-off question, asked on the first X: who goes, who stays. X again lifts off; anything else cancels.
+func _take_off_prompt() -> String:
+	var aboard: Array = battle.living(Unit.Side.VIGIL).filter(func(u): return battle.is_aboard(u))
+	var outside: Array = battle.living(Unit.Side.VIGIL).filter(func(u): return not battle.is_aboard(u))
+	var text := "TAKE OFF?\nAboard: %s" % ", ".join(aboard.map(func(u): return _name_of(u.id)))
+	if not outside.is_empty():
+		text += "\nLEFT BEHIND: %s" % ", ".join(outside.map(func(u): return _name_of(u.id)))
+	return text + "\nX again to lift off · Esc to stay"
 
 
 ## Evac tiles: painted on the ground like a landing pad (a faint fill, a solid border, the word EVAC).
@@ -1086,6 +1115,7 @@ func _build_evac() -> void:
 
 func _banner(text: String) -> void:
 	hud_banner.text = text
+	hud_banner.add_theme_font_size_override("font_size", 26 if "\n" in text else 40)  # a question gets smaller lines
 	hud_banner.visible = true
 	hud_banner.reset_size()
 	hud_banner.position.x = (get_viewport().get_visible_rect().size.x - hud_banner.get_combined_minimum_size().x) / 2.0
@@ -1229,22 +1259,42 @@ func _maybe_screenshot() -> void:
 		get_tree().quit()
 		return
 	if demo_evac:
-		# Two soldiers extract from the start zone: the HUD prompt, one mid-lift, then the log.
+		# One soldier steps out of the dropship; X asks, X again lifts off with the rest; the last frame shows who stayed.
 		var squad: Array = battle.living(Unit.Side.VIGIL)
-		selected = squad[0]
+		var out = squad[0]
+		var s1: Dictionary = battle.reachable_for(out, 1)
+		var best = out.pos
+		for t in s1["cost"]:
+			if t.y < best.y:
+				best = t
+		await _do(battle.move(out, best))
+		selected = squad[1]
+		takeoff_armed = true
 		_refresh_all()
 		await get_tree().create_timer(0.6).timeout
+		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(path)
-		_do(battle.extract(squad[0]))
-		await get_tree().create_timer(0.55).timeout
+		takeoff_armed = false
+		hud_banner.visible = false
+		_do(battle.take_off())
+		await get_tree().create_timer(0.7).timeout
+		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_lift.png"))
 		while busy:
 			await get_tree().process_frame
-		selected = squad[1]
-		await _do(battle.extract(squad[1]))
-		await get_tree().create_timer(0.4).timeout
+		await get_tree().create_timer(0.3).timeout
+		for c in get_children():
+			if c is CanvasLayer and c.layer == 50:
+				c.visible = false  # the end screen: hide it for the playfield frame, then show it for its own
+		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_after.png"))
-		print("screenshots saved: ", path, " outcome so far: '", battle.outcome(), "', on map: ", battle.living(Unit.Side.VIGIL).size())
+		for c in get_children():
+			if c is CanvasLayer and c.layer == 50:
+				c.visible = true
+		await get_tree().create_timer(0.3).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_end.png"))
+		print("screenshots saved: ", path, " outcome: ", battle.outcome(), " recovered: ", battle.mission_result()["recovered"])
 		get_tree().quit()
 		return
 	if demo_ow:

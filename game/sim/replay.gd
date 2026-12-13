@@ -119,7 +119,7 @@ static func digest(b) -> String:
 
 ## Whether a recorded command was the player's (re-issue it) or the AI's (it will be regenerated).
 static func is_player_command(b, cmd: Array) -> bool:
-	if cmd[0] == "end_turn":
+	if cmd[0] == "end_turn" or cmd[0] == "take_off":
 		return true
 	return b.units[cmd[1]].side == Unit.Side.VIGIL
 
@@ -139,8 +139,8 @@ static func apply(b, cmd: Array) -> String:
 			b.grenade(b.units[cmd[1]], cmd[2])
 		"overwatch":
 			b.set_overwatch(b.units[cmd[1]])
-		"extract":
-			b.extract(b.units[cmd[1]])
+		"take_off":
+			b.take_off()
 		"end_turn":
 			b.end_turn()
 		_:
@@ -206,5 +206,5 @@ static func describe(b) -> String:
 		"" if b.winner == -1 else ", over: %s" % b.outcome()]]
 	for u in b.units:
 		lines.append("  #%d %-28s %s hp %d/%d pips %d%s" % [u.id, u.describe(), str(u.pos), max(u.hp, 0), u.max_hp, u.pips,
-			"  EXTRACTED" if u.extracted else ("" if u.alive else "  DEAD")])
+			"  EXTRACTED" if u.extracted else ("  LEFT BEHIND" if u.left_behind else ("" if u.alive else "  DEAD"))])
 	return "\n".join(lines)
