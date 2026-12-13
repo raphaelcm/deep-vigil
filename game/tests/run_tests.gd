@@ -38,6 +38,7 @@ func _init() -> void:
 	test_replay_round_trip()
 	CampaignTests.new().run(self)
 	preload("res://tests/test_roster.gd").new().run(self)
+	preload("res://tests/test_evac.gd").new().run(self)
 	print("\n%d passed, %d failed (%d ms)" % [passes, failures, Time.get_ticks_msec() - t0])
 	quit(1 if failures > 0 else 0)
 

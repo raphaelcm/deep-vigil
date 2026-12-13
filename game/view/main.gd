@@ -27,6 +27,7 @@ const C_WARN := Color(1.0, 0.62, 0.20)
 const C_TARGET := Color(1.0, 0.22, 0.18)
 const C_BANKED := Color(0.45, 1.0, 0.55, 0.30)  # tiles already paid for this turn (free to walk)
 const C_PREVIEW := Color(1.0, 0.75, 0.25)
+const C_EVAC := Color(0.95, 0.85, 0.30)  # evac zone paint
 const BAND_COLORS := [Color(0.3, 0.85, 1.0, 0.26), Color(0.3, 0.85, 1.0, 0.13), Color(1.0, 0.8, 0.3, 0.09), Color(1.0, 0.6, 0.25, 0.05)]
 const WALL_H_FULL := 1.6
 const WALL_H_HALF := 0.6
@@ -112,6 +113,7 @@ func _ready() -> void:
 	_build_camera()
 	_build_map()
 	_build_units()
+	_build_evac()
 	_sync_shown()
 	_build_hud()
 	fx_root = Node3D.new()
@@ -354,7 +356,7 @@ func _build_hud() -> void:
 	hud_hover = _hud_label(layer, Vector2(1180, 60), 16)
 	hud_log = _hud_label(layer, Vector2(1180, 560), 14)
 	hud_help = _hud_label(layer, Vector2(16, 866), 14)
-	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
+	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   X: extract (in EVAC)   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
 	hud_banner = _hud_label(layer, Vector2(560, 120), 40)
 	hud_banner.add_theme_color_override("font_color", C_WARN)
 	# Dread screen: covers the board while aliens act unseen. Black for now; art goes in the ColorRect.
@@ -430,7 +432,11 @@ func _refresh_units() -> void:
 		var node: Node3D = unit_nodes[u.id]
 		var lbl: Label3D = unit_labels[u.id]
 		if not shown.has(u.id):
-			shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive}
+			shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive, "out": u.extracted}
+		if shown[u.id].get("out", false):
+			node.visible = false
+			lbl.visible = false
+			continue
 		var sp: Vector2i = shown[u.id]["pos"]
 		if not shown[u.id]["alive"]:
 			node.visible = battle.vigil_seen.has(sp)
@@ -451,7 +457,7 @@ func _refresh_units() -> void:
 		lbl.text = "%s %d/%d%s" % [_short(u) if u.side == Unit.Side.VIGIL else u.role, shown[u.id]["hp"], u.max_hp, pips]
 		lbl.modulate = C_PHOSPHOR if u.side == Unit.Side.VIGIL else (C_WHISPER if u.kind == "whisperer" else C_RATTLER)
 	_refresh_marks()
-	select_ring.visible = selected != null and selected.alive
+	select_ring.visible = selected != null and selected.on_map()
 	if select_ring.visible:
 		select_ring.position = _tile_pos(selected.pos) + Vector3(0, 0.05, 0)
 		if selected != _last_focused:
@@ -461,7 +467,7 @@ func _refresh_units() -> void:
 
 ## The tile a move preview is pointing at, or null.
 func _preview_tile():
-	if selected == null or not selected.alive or grenade_mode or search.is_empty():
+	if selected == null or not selected.on_map() or grenade_mode or search.is_empty():
 		return null
 	if search["cost"].has(hover) and hover != selected.pos:
 		return hover
@@ -481,7 +487,7 @@ func _refresh_marks() -> void:
 		var a = battle.units[id]
 		var ring: MeshInstance3D = target_marks[id]
 		ring.visible = false
-		if not a.alive or not battle.vigil_visible.has(a.pos) or selected == null or not selected.alive:
+		if not a.alive or not battle.vigil_visible.has(a.pos) or selected == null or not selected.on_map():
 			continue
 		var col = null
 		if preview != null:
@@ -500,7 +506,7 @@ func _refresh_overlay() -> void:
 	for i in range(m.width * m.height):
 		overlay_mm.set_instance_color(i, Color(0, 0, 0, 0))
 	search = {}
-	if selected == null or not selected.alive or busy or battle.side != Unit.Side.VIGIL or battle.winner != -1:
+	if selected == null or not selected.on_map() or busy or battle.side != Unit.Side.VIGIL or battle.winner != -1:
 		return
 	if grenade_mode:
 		if m.in_bounds(hover) and Los.dist(selected.pos, hover) <= Battle.GRENADE["range"]:
@@ -533,7 +539,7 @@ func _refresh_hud() -> void:
 	hud_top.text = "DEEP VIGIL // TACTICAL PROTOTYPE      TURN %d — %s      hostiles in sight: %d" % [battle.turn, side_name, seen_aliens]
 	if battle.side == Unit.Side.VIGIL and battle.winner == -1 and battle.living(Unit.Side.VIGIL).all(func(v): return v.pips == 0 and v.move_credit < 1.0):
 		hud_top.text += "      ALL PIPS SPENT — press Space to end the turn"
-	if selected != null and selected.alive:
+	if selected != null and selected.on_map():
 		var u = selected
 		var lines: Array = []
 		lines.append("%s — %s" % [u.name, u.role])
@@ -544,6 +550,9 @@ func _refresh_hud() -> void:
 			lines.append("  + %.1f tiles of movement already paid for (green tiles; lost on overwatch or end of turn)" % u.move_credit)
 		lines.append("  Spend in any mix:  move %.1f tiles per pip  ·  snap shot 1  ·  aimed shot 2  ·  grenade 1" % u.mobility)
 		lines.append("  Overwatch (O) saves every pip left as a reaction shot.")
+		if not battle.evac_zone_at(u.pos).is_empty():
+			lines.append("  In the evac zone: X extracts %s (needs 1 pip; they leave the mission alive)." % _name_of(u.id) if u.pips >= 1
+				else "  In the evac zone: needs 1 pip to extract.")
 		lines.append("Weapon: %s   Click-to-shoot mode: %s (%d pip%s)%s" % [u.weapon["name"], shot_mode.to_upper(), Battle.shot_cost(shot_mode),
 			"s" if Battle.shot_cost(shot_mode) > 1 else "", "   [GRENADE: click a tile]" if grenade_mode else ""])
 		var targets: Array = battle.enemies_in_sight(u)
@@ -565,7 +574,7 @@ func _refresh_hud() -> void:
 	if battle.winner == Unit.Side.VIGIL:
 		hud_banner.text = "AREA SECURE"
 	elif battle.winner == Unit.Side.ALIEN:
-		hud_banner.text = "SQUAD LOST"
+		hud_banner.text = "EVACUATED" if battle.outcome() == "evacuated" else "SQUAD LOST"
 	else:
 		hud_banner.text = "" if not busy or battle.side == Unit.Side.VIGIL else "ALIEN ACTIVITY"
 	for l in [hud_unit, hud_hover, hud_log, hud_banner]:
@@ -578,7 +587,7 @@ func _hover_text() -> String:
 		return ""
 	var lines: Array = []
 	var occupant = battle.unit_at(hover)
-	if occupant != null and occupant.side == Unit.Side.ALIEN and battle.vigil_visible.has(hover) and selected != null and selected.alive:
+	if occupant != null and occupant.side == Unit.Side.ALIEN and battle.vigil_visible.has(hover) and selected != null and selected.on_map():
 		lines.append("TARGET: %s  %d/%d HP" % [occupant.role, occupant.hp, occupant.max_hp])
 		if battle.can_see(selected, occupant.pos):
 			for mode in ["snap", "aimed"]:
@@ -733,6 +742,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_G:
 				if selected != null and selected.grenades > 0:
 					grenade_mode = not grenade_mode
+			KEY_X:
+				_do(battle.extract(selected) if selected != null else [])
 			KEY_O:
 				_do(battle.set_overwatch(selected) if selected != null else [])
 			KEY_TAB:
@@ -776,7 +787,7 @@ func _click(t: Vector2i) -> void:
 		selected = occ
 		_refresh_all()
 		return
-	if selected == null or not selected.alive:
+	if selected == null or not selected.on_map():
 		return
 	if occ != null and occ.side == Unit.Side.ALIEN and battle.vigil_visible.has(t):
 		var mode := shot_mode
@@ -790,7 +801,7 @@ func _click(t: Vector2i) -> void:
 
 ## Cycle the camera through the enemies the selected soldier can see; the HUD shows the odds.
 func _cycle_target() -> void:
-	if selected == null or not selected.alive:
+	if selected == null or not selected.on_map():
 		return
 	var targets: Array = battle.enemies_in_sight(selected)
 	if targets.is_empty():
@@ -816,7 +827,7 @@ func _select_next() -> void:
 		if cand.pips > 0 or cand.move_credit >= 1.0:
 			selected = cand
 			return
-	if selected == null or not selected.alive:
+	if selected == null or not selected.on_map():
 		selected = squad[0]
 
 
@@ -829,7 +840,7 @@ func _end_turn() -> void:
 
 func _sync_shown() -> void:
 	for u in battle.units:
-		shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive}
+		shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive, "out": u.extracted}
 
 
 func _do(events: Array) -> void:
@@ -841,7 +852,7 @@ func _do(events: Array) -> void:
 	await _play(events)
 	_sync_shown()
 	busy = false
-	if selected != null and (not selected.alive or selected.pips == 0):
+	if selected != null and (not selected.on_map() or selected.pips == 0):
 		_select_next()
 	_refresh_all()
 
@@ -1089,13 +1100,88 @@ func _play(events: Array) -> void:
 				await _beat(TURN_SEC)
 				hud_banner.text = ""
 				hud_banner.visible = false
+			"extract":
+				await _extract_fx(e)
 			"game_over":
 				await _hide_hidden()
 				alien_phase = false
-				_log("AREA SECURE." if e["winner"] == Unit.Side.VIGIL else "The squad is gone. Until the dark ends.")
+				_log(_game_over_line(e.get("outcome", "")))
 				_refresh_hud()
 				add_child(EndScreen.new())  # playtest kit: mission summary, play again, feedback
 		_refresh_hud()
+
+
+func _game_over_line(outcome: String) -> String:
+	if outcome == "victory":
+		return "AREA SECURE."
+	if outcome == "evacuated":
+		var out: Array = battle.units.filter(func(u): return u.side == Unit.Side.VIGIL and u.extracted)
+		var dead: Array = battle.units.filter(func(u): return u.side == Unit.Side.VIGIL and not u.alive)
+		var line := "%d made it out." % out.size()
+		if not dead.is_empty():
+			line += " %s did not." % ", ".join(dead.map(func(u): return _name_of(u.id)))
+		return line
+	return "The squad is gone. Until the dark ends."
+
+
+## A soldier leaves through the evac zone: rises off the pad and is gone.
+func _extract_fx(e: Dictionary) -> void:
+	var u = battle.units[e["unit"]]
+	var node: Node3D = unit_nodes[u.id]
+	focus_on(e["tile"])
+	_log("%s extracts." % _name_of(u.id))
+	_float_text(e["tile"], "EXTRACTED", C_EVAC)
+	unit_labels[u.id].visible = false
+	var tw := create_tween()
+	tw.tween_property(node, "position", node.position + Vector3(0, 2.5, 0), 0.9 * PACE).set_ease(Tween.EASE_IN)
+	await tw.finished
+	shown[u.id]["out"] = true
+	node.visible = false
+	await _beat(0.3)
+
+
+## Evac tiles: painted on the ground like a landing pad (a faint fill, a solid border, the word EVAC).
+## Part of the map, not an overlay: drawn once, under fog like the floor.
+func _build_evac() -> void:
+	var root := Node3D.new()
+	root.name = "Evac"
+	add_child(root)
+	var fill := _mat(Color(C_EVAC, 0.16), true, true)
+	var edge := _mat(C_EVAC, true)
+	for z in battle.evac_zones:
+		var set := {}
+		for t in z["tiles"]:
+			set[t] = true
+		var centre := Vector3.ZERO
+		for t in z["tiles"]:
+			centre += _tile_pos(t)
+			var q := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = Vector2(0.96, 0.96)
+			q.mesh = pm
+			q.material_override = fill
+			q.position = _tile_pos(t) + Vector3(0, 0.015, 0)
+			root.add_child(q)
+			for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+				if set.has(t + d):
+					continue
+				var b := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(1.0 if d.y != 0 else 0.07, 0.02, 0.07 if d.y != 0 else 1.0)
+				b.mesh = bm
+				b.material_override = edge
+				b.position = _tile_pos(t) + Vector3(d.x * 0.47, 0.02, d.y * 0.47)
+				root.add_child(b)
+		if z["tiles"].is_empty():
+			continue
+		var word := Label3D.new()
+		word.text = "EVAC"
+		word.font_size = 96
+		word.pixel_size = 0.006
+		word.modulate = Color(C_EVAC, 0.55)
+		word.rotation_degrees = Vector3(-90, 0, 0)
+		word.position = centre / z["tiles"].size() + Vector3(0, 0.03, 0)
+		root.add_child(word)
 
 
 func _banner(text: String) -> void:
@@ -1213,6 +1299,7 @@ func _maybe_screenshot() -> void:
 	var demo := false
 	var demo_ow := false
 	var demo_hidden := false
+	var demo_evac := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
 			path = arg.substr(7)
@@ -1222,6 +1309,8 @@ func _maybe_screenshot() -> void:
 			demo_ow = true
 		if arg == "--demo-hidden":
 			demo_hidden = true
+		if arg == "--demo-evac":
+			demo_evac = true
 	if path == "":
 		return
 	scripted = true
@@ -1237,6 +1326,25 @@ func _maybe_screenshot() -> void:
 		while busy:
 			await get_tree().process_frame
 		print("alien turn played back; hidden screen up: ", hidden_since >= 0.0)
+		get_tree().quit()
+		return
+	if demo_evac:
+		# Two soldiers extract from the start zone: the HUD prompt, one mid-lift, then the log.
+		var squad: Array = battle.living(Unit.Side.VIGIL)
+		selected = squad[0]
+		_refresh_all()
+		await get_tree().create_timer(0.6).timeout
+		get_viewport().get_texture().get_image().save_png(path)
+		_do(battle.extract(squad[0]))
+		await get_tree().create_timer(0.55).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_lift.png"))
+		while busy:
+			await get_tree().process_frame
+		selected = squad[1]
+		await _do(battle.extract(squad[1]))
+		await get_tree().create_timer(0.4).timeout
+		get_viewport().get_texture().get_image().save_png(path.replace(".png", "_after.png"))
+		print("screenshots saved: ", path, " outcome so far: '", battle.outcome(), "', on map: ", battle.living(Unit.Side.VIGIL).size())
 		get_tree().quit()
 		return
 	if demo_ow:

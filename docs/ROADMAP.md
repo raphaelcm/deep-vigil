@@ -73,21 +73,27 @@ The boundary between a battle and the campaign. W-Soldiers produces it from a fi
 ```gdscript
 # Dictionary returned by battle.mission_result() once battle.winner != -1 ({} before that)
 {
-  "outcome": "victory" | "defeat",          # retreat/extraction comes later; until then defeat = every soldier dead
+  "outcome": "victory" | "evacuated" | "defeat",
+                                             # victory: no alien left on the map (some soldiers may have extracted first)
+                                             # evacuated: no soldier left on the map, at least one extracted (a lost field; deaths possible)
+                                             # defeat: every soldier dead
   "turns": int,
   "soldiers": [                              # one entry per soldier deployed
     { "roster_id": int,                      # -1 for the default squad (Battle.new(seed) without a squad)
       "alive": bool, "hp_start": int, "hp_end": int,
       "kills": int,                          # enemies killed by shots, strays or grenades
       "shots": int, "hits": int,             # resolved shots incl. reaction fire; hits include grazes on the intended target
-      "killed_by": String }                  # kind of the killer ("whisperer", "rattler", "soldier" = friendly fire); "" if alive
+      "killed_by": String,                   # kind of the killer ("whisperer", "rattler", "soldier" = friendly fire); "" if alive
+      "extracted": bool }                    # left through an evac zone (always alive); false for soldiers still on the map at the end
   ],
   "aliens_killed": { "<kind>": int },        # e.g. {"whisperer": 3, "rattler": 1}
-  "recovered": [ "<kind>_corpse" ],          # one per dead alien on a won field; [] on defeat. Item ids are "<kind>_corpse" for now
+  "recovered": [ "<kind>_corpse" ],          # one per dead alien on a won field; [] on evacuated or defeat (the field was not held). Item ids are "<kind>_corpse" for now
 }
 ```
 
 Battle input, symmetrically: `Battle.new(seed, setup_units, squad)` where `squad` is an optional array of **combat records** from `roster.squad_for(ids)`: `{roster_id, name, role, weapon, max_hp, aim, mobility, reactions}`. The battle reads only those fields and never sees the roster; at most 4 records (the map has 4 Vigil spawns). Without a squad the battle spawns its default squad exactly as before. `battle.squad_records` holds a copy of the squad given (`[]` for the default squad) so a replay header can record it; a replay of a roster battle must pass it back as `Battle.new(seed, true, header.squad)` (`replay.gd` still calls `Battle.new(seed)`: W-Playtest).
+
+**Evac (2026-12-13).** A Vigil soldier on a tile of an open evac zone can extract: `battle.extract(u)` (`can_extract(u)` to ask), which needs 1 pip, spends them all, and takes the soldier off the map alive (`u.extracted`; `u.on_map()` is false). Extracted soldiers can't be seen, shot or remembered by aliens. Zones are data in `battle.evac_zones`: `{id, kind, tiles, open}`; today one zone, kind `"start"`, the tiles around the spawns, always open, derived from the seed (no RNG drawn), so replay headers don't carry it. Later kinds (a distant zone to reach, a zone to clear or create) are more entries, or an `open` flag the battle flips; `extract` only asks whether the soldier's tile is in an open zone. If a mission spec ever picks zones, they become a battle input and ride in the replay header like `squad`. Consumers today: the roster treats an extracted soldier as a survivor (survival XP, wounds, fatigue; no victory XP on an evacuation); the campaign treats `"evacuated"` as a lost mission (its per-death confidence penalty already rewards getting people out). W-Campaign UI: show "EVACUATED", not "DEFEAT", and say who got out.
 
 **Difficulty is not a battle input yet.** `campaign.launch()` returns a tier 1–6, but the battle always spawns the same 6 aliens. Deciding what a tier means (alien count, kinds, stats) is balance and content work, so it belongs with W-Balance/W-Content, not to the roster; when it lands it becomes a fourth `Battle.new` argument and is echoed in `MissionResult`. Fields may be added; existing fields don't change meaning without updating this section.
 
@@ -157,7 +163,7 @@ Polish items noticed in play. Batched, not single-threaded.
 - Action pips are still unclear to the creator (revisit after playtest feedback).
 - Overwatch: the always-on orange "blocker" lines were cut 2026-12-13 (creator: confusing). The held-shot beams and banner, shown only when a soldier actually holds fire, stay.
 - Pacing: playback was too fast (creator, 2026-12-13). All beats now run through `PACE` in `view/main.gd`; slowed once. Re-check in play.
-- Evac variants (creator idea, not critical path): start zone doubles as evac; a distant evac zone to reach; an evac zone the squad must clear or create.
+- Evac variants (creator idea, not critical path): start zone doubles as evac (**built 2026-12-13**); a distant evac zone to reach; an evac zone the squad must clear or create. `battle.evac_zones` is data so these slot in.
 - Tight squads block a lot of overwatch: is the 8-tile stray overshoot too punishing?
 - Synthesized sounds need a listening pass (levels, harshness).
 - Dread screen is plain black; needs art (W-Dread).

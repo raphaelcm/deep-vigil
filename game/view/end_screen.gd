@@ -13,9 +13,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var s: Dictionary = Playtest.summary()
 	var won: bool = s.get("outcome", "") == "victory"
+	var evacuated: bool = s.get("outcome", "") == "evacuated"
 	var root := UiStyle.backdrop(self)
 	var box := UiStyle.panel(root, 620)
-	box.add_child(UiStyle.title("AREA SECURE" if won else "SQUAD LOST", UiStyle.C_GOOD if won else UiStyle.C_BAD))
+	box.add_child(UiStyle.title("AREA SECURE" if won else ("EVACUATED" if evacuated else "SQUAD LOST"),
+		UiStyle.C_GOOD if won else (UiStyle.C_TEXT if evacuated else UiStyle.C_BAD)))
 	var secs: int = int(s.get("seconds", 0))
 	box.add_child(UiStyle.body("Operation Hollow Lantern · map %d · %d turns · %d:%02d played" % [s.get("seed", 0), s.get("turns", 0), secs / 60, secs % 60], true))
 	box.add_child(HSeparator.new())
@@ -27,7 +29,9 @@ func _ready() -> void:
 	for sol in s.get("soldiers", []):
 		grid.add_child(_cell(sol["name"], UiStyle.C_TEXT))
 		grid.add_child(_cell(sol["role"], UiStyle.C_DIM))
-		if sol["alive"]:
+		if sol.get("extracted", false):
+			grid.add_child(_cell("extracted · %d/%d hp" % [sol["hp"], sol["max_hp"]], UiStyle.C_GOOD))
+		elif sol["alive"]:
 			grid.add_child(_cell("alive · %d/%d hp" % [sol["hp"], sol["max_hp"]], UiStyle.C_GOOD))
 		else:
 			grid.add_child(_cell("KIA", UiStyle.C_BAD))

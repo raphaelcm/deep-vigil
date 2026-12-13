@@ -107,6 +107,8 @@ static func digest(b) -> String:
 	var parts: Array = [b.turn, b.side, b.winner, b.map.revision, b.rng.state, b.command_log.size()]
 	for u in b.units:
 		parts.append([u.id, u.pos, u.hp, u.alive, u.pips, u.overwatch, snappedf(u.move_credit, 0.001)])
+		if u.extracted:
+			parts.append([u.id, "extracted"])  # only when true, so digests of logs without evac are unchanged
 	parts.append(b.map.wall_n_hp)
 	parts.append(b.map.wall_w_hp)
 	parts.append(b.map.obj_hp)
@@ -137,6 +139,8 @@ static func apply(b, cmd: Array) -> String:
 			b.grenade(b.units[cmd[1]], cmd[2])
 		"overwatch":
 			b.set_overwatch(b.units[cmd[1]])
+		"extract":
+			b.extract(b.units[cmd[1]])
 		"end_turn":
 			b.end_turn()
 		_:
@@ -199,8 +203,8 @@ static func verify(log: Dictionary) -> Dictionary:
 ## A human-readable account of a battle's state, for reading a replayed moment.
 static func describe(b) -> String:
 	var lines: Array = ["turn %d, %s to act%s" % [b.turn, "Vigil" if b.side == Unit.Side.VIGIL else "aliens",
-		"" if b.winner == -1 else ", winner: %s" % ("Vigil" if b.winner == Unit.Side.VIGIL else "aliens")]]
+		"" if b.winner == -1 else ", over: %s" % b.outcome()]]
 	for u in b.units:
 		lines.append("  #%d %-28s %s hp %d/%d pips %d%s" % [u.id, u.describe(), str(u.pos), max(u.hp, 0), u.max_hp, u.pips,
-			"" if u.alive else "  DEAD"])
+			"  EXTRACTED" if u.extracted else ("" if u.alive else "  DEAD")])
 	return "\n".join(lines)

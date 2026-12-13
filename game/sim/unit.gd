@@ -24,6 +24,7 @@ var pips: int = 0
 var move_credit: float = 0.0  # tiles already paid for by a movement pip but not yet walked (this turn only)
 var overwatch: int = 0
 var alive: bool = true
+var extracted: bool = false  # left the map through an evac zone, alive (Battle.extract)
 
 # Mission bookkeeping (read by Battle.mission_result; no effect on combat).
 var roster_id: int = -1   # soldier record this unit was built from; -1 for the default squad and aliens
@@ -37,6 +38,11 @@ var killed_by: String = ""  # kind of the unit that killed this one
 var awareness: int = Awareness.UNAWARE
 var known: Dictionary = {}  # enemy unit id -> last known Vector2i
 var home: Vector2i
+
+
+## In play: alive and still on the map. Extracted soldiers are alive but out of the battle.
+func on_map() -> bool:
+	return alive and not extracted
 
 
 func is_melee() -> bool:

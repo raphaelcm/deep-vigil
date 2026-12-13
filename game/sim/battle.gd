@@ -1,6 +1,6 @@
 extends RefCounted
 ## The tactical simulation.
-## Reads: commands (move, shoot, grenade, overwatch, end_turn).
+## Reads: commands (move, shoot, grenade, overwatch, extract, end_turn).
 ## Writes: battle state, and returns an ordered event list for each command.
 ## Does NOT touch: rendering, input, or the scene tree.
 
@@ -43,6 +43,12 @@ var side: int = Unit.Side.VIGIL
 var winner: int = -1
 var command_log: Array = []
 var squad_records: Array = []        # the squad input as given (copy); [] for the default squad. Replay headers record it.
+## Evac zones, as data. Each: {"id": String, "kind": String, "tiles": Array[Vector2i], "open": bool}.
+## A Vigil soldier standing on a tile of an open zone may extract (see extract()). Today the only kind is
+## "start": the tiles around the squad's spawn, open from the first turn. Later kinds (a distant zone to
+## reach, a zone to clear or create) are more entries here with their own tiles and an `open` flag the
+## battle flips; extract() only asks "is this tile in an open zone?".
+var evac_zones: Array = []
 var vigil_visible: Dictionary = {}   # tiles currently seen by Vigil
 var vigil_seen: Dictionary = {}      # tiles ever seen by Vigil (remembered)
 var ai_driver = null                 # set by the owner: object with take_turn(battle) -> Array
@@ -64,6 +70,7 @@ func _init(seed: int = 1, setup_units: bool = true, squad: Array = []) -> void:
 		else:
 			_spawn_roster_squad(gen["vigil_spawns"], squad)
 		_spawn_aliens(gen["alien_spawns"])
+		evac_zones = [start_zone(map, gen["vigil_spawns"])]
 		_begin_side(Unit.Side.VIGIL)
 		update_vision()
 
@@ -152,23 +159,53 @@ func _spawn_aliens(spawns: Array) -> void:
 		add_unit(u)
 
 
+## The "start" evac zone: every walkable tile in the box around the spawn points, grown by one.
+## Draws no RNG, so adding it changed no existing battle.
+static func start_zone(m: TacMap, spawns: Array) -> Dictionary:
+	var lo: Vector2i = spawns[0]
+	var hi: Vector2i = spawns[0]
+	for t in spawns:
+		lo = Vector2i(mini(lo.x, t.x), mini(lo.y, t.y))
+		hi = Vector2i(maxi(hi.x, t.x), maxi(hi.y, t.y))
+	var tiles: Array = []
+	for y in range(lo.y - 1, hi.y + 2):
+		for x in range(lo.x - 1, hi.x + 2):
+			var t := Vector2i(x, y)
+			if m.in_bounds(t) and m.walkable(t):
+				tiles.append(t)
+	return {"id": "start", "kind": "start", "tiles": tiles, "open": true}
+
+
 # ---------------------------------------------------------------- queries
+
+## The open evac zone containing this tile, or {} if none.
+func evac_zone_at(t: Vector2i) -> Dictionary:
+	for z in evac_zones:
+		if z["open"] and z["tiles"].has(t):
+			return z
+	return {}
+
+
+## Whether this soldier can extract now: Vigil's turn, on an open evac tile, at least one pip left.
+func can_extract(u: Unit) -> bool:
+	return _can_act(u) and u.side == Unit.Side.VIGIL and u.pips >= 1 and not evac_zone_at(u.pos).is_empty()
+
 
 func unit_at(t: Vector2i) -> Unit:
 	for u in units:
-		if u.alive and u.pos == t:
+		if u.on_map() and u.pos == t:
 			return u
 	return null
 
 
 func living(s: int) -> Array:
-	return units.filter(func(u): return u.alive and u.side == s)
+	return units.filter(func(u): return u.on_map() and u.side == s)
 
 
 func occupied_except(u: Unit) -> Dictionary:
 	var out := {}
 	for o in units:
-		if o.alive and o != u:
+		if o.on_map() and o != u:
 			out[o.pos] = true
 	return out
 
@@ -315,12 +352,12 @@ func move(u: Unit, dest: Vector2i) -> Array:
 			ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
 			segment = [u.pos]
 			for w in watchers:
-				if not u.alive:
+				if not u.on_map():
 					break
 				w.overwatch -= 1
 				ev.append({"type": "reaction", "unit": w.id, "target": u.id})
 				ev.append_array(_resolve_shot(w, u, "snap", true))
-			if not u.alive:
+			if not u.on_map():
 				break
 		var fresh := _new_contacts(u, known_enemies)
 		if not fresh.is_empty():
@@ -337,7 +374,7 @@ func move(u: Unit, dest: Vector2i) -> Array:
 		ev.append({"type": "move", "unit": u.id, "path": segment})
 	if u.pos != start:
 		_charge_move(u, search["cost"].get(u.pos, cost))
-	if u.alive:
+	if u.on_map():
 		ev.append_array(_noise(u.pos, 3, u))
 	update_vision()
 	ev.append_array(_check_winner())
@@ -348,7 +385,7 @@ func move(u: Unit, dest: Vector2i) -> Array:
 func _enemies_known_to(u: Unit) -> Dictionary:
 	var out := {}
 	for e in units:
-		if not e.alive or e.side == u.side:
+		if not e.on_map() or e.side == u.side:
 			continue
 		if u.side == Unit.Side.VIGIL:
 			if vigil_visible.has(e.pos):
@@ -361,19 +398,19 @@ func _enemies_known_to(u: Unit) -> Dictionary:
 func _new_contacts(u: Unit, known_enemies: Dictionary) -> Array:
 	var out: Array = []
 	for e in units:
-		if e.alive and e.side != u.side and not known_enemies.has(e.id) and can_see(u, e.pos):
+		if e.on_map() and e.side != u.side and not known_enemies.has(e.id) and can_see(u, e.pos):
 			out.append(e.id)
 	return out
 
 
 ## Enemies this unit can currently see (for Vigil, only aliens the squad can see).
 func enemies_in_sight(u: Unit) -> Array:
-	return units.filter(func(e): return e.alive and e.side != u.side and can_see(u, e.pos))
+	return units.filter(func(e): return e.on_map() and e.side != u.side and can_see(u, e.pos))
 
 
 func shoot(u: Unit, target: Unit, mode: String = "aimed") -> Array:
 	var ev: Array = []
-	if not _can_act(u) or not target.alive or target.side == u.side:
+	if not _can_act(u) or not target.on_map() or target.side == u.side:
 		return ev
 	if u.is_melee():
 		if Los.dist(u.pos, target.pos) > 1.5 or u.pips < 1:
@@ -406,7 +443,7 @@ func grenade(u: Unit, t: Vector2i) -> Array:
 	ev.append({"type": "grenade", "unit": u.id, "tile": t, "radius": GRENADE["radius"]})
 	var r: float = GRENADE["radius"]
 	for o in units.duplicate():
-		if o.alive and Los.dist(o.pos, t) <= r + 0.01:
+		if o.on_map() and Los.dist(o.pos, t) <= r + 0.01:
 			ev.append_array(_damage(o, rng.randi_range(GRENADE["dmg"][0], GRENADE["dmg"][1]), u))
 	var ri := int(ceil(r)) + 1
 	for y in range(t.y - ri, t.y + ri + 1):
@@ -423,6 +460,24 @@ func grenade(u: Unit, t: Vector2i) -> Array:
 			if Vector2(s.x, s.y + 0.5).distance_to(Vector2(t.x + 0.5, t.y + 0.5)) <= r + 0.5 and map.wall_w[map.idx(s)] != 0:
 				ev.append(_terrain_edge(s, "w", GRENADE["terrain"]))
 	ev.append_array(_noise(t, GRENADE["noise"], u))
+	update_vision()
+	ev.append_array(_check_winner())
+	return ev
+
+
+## Extraction: a soldier on an open evac tile leaves the map, alive. Needs one pip and spends them all
+## (it is that soldier's last act of the mission). The battle ends when no soldier is left on the map.
+## Events: "extract", then "game_over" if that was the last soldier.
+func extract(u: Unit) -> Array:
+	if not can_extract(u):
+		return []
+	command_log.append(["extract", u.id])
+	var zone := evac_zone_at(u.pos)
+	u.extracted = true
+	u.pips = 0
+	u.move_credit = 0.0
+	u.overwatch = 0
+	var ev: Array = [{"type": "extract", "unit": u.id, "tile": u.pos, "zone": zone["id"]}]
 	update_vision()
 	ev.append_array(_check_winner())
 	return ev
@@ -484,7 +539,7 @@ func perceive(alien: Unit) -> void:
 				saw_any = true
 				break
 	for id in alien.known.keys():
-		if not units[id].alive:
+		if not units[id].on_map():
 			alien.known.erase(id)
 	if saw_any:
 		alien.awareness = Unit.Awareness.ENGAGED
@@ -500,13 +555,13 @@ func seen_by(alien: Unit) -> Array:
 # ---------------------------------------------------------------- internals
 
 func _can_act(u: Unit) -> bool:
-	return winner == -1 and u.alive and u.side == side
+	return winner == -1 and u.on_map() and u.side == side
 
 
 func _begin_side(s: int) -> void:
 	side = s
 	for u in units:
-		if u.side == s and u.alive:
+		if u.side == s and u.on_map():
 			u.pips = Unit.MAX_PIPS
 			u.move_credit = 0.0
 			u.overwatch = 0
@@ -541,7 +596,7 @@ func fire_line_tiles(from: Vector2i, target: Vector2i) -> Dictionary:
 ## The shooter's own side standing where a miss at that tile could hit them.
 func friendlies_in_fire_line(shooter: Unit, target: Vector2i) -> Array:
 	var tiles := fire_line_tiles(shooter.pos, target)
-	return units.filter(func(f): return f.alive and f != shooter and f.side == shooter.side and tiles.has(f.pos))
+	return units.filter(func(f): return f.on_map() and f != shooter and f.side == shooter.side and tiles.has(f.pos))
 
 
 ## Units on overwatch that would react to this mover. Vigil soldiers practise fire discipline:
@@ -551,7 +606,7 @@ func _reaction_watchers(mover: Unit) -> Array:
 	var fire: Array = []
 	var held: Array = []
 	for w in units:
-		if w.alive and w.side != mover.side and w.overwatch > 0 and can_see(w, mover.pos):
+		if w.on_map() and w.side != mover.side and w.overwatch > 0 and can_see(w, mover.pos):
 			var blocking: Array = friendlies_in_fire_line(w, mover.pos) if w.side == Unit.Side.VIGIL else []
 			if blocking.is_empty():
 				fire.append(w)
@@ -626,7 +681,7 @@ func _stray(u: Unit, target: Unit, shot: Dictionary) -> Array:
 
 func _damage(target: Unit, amount: int, source: Unit) -> Array:
 	var ev: Array = []
-	if not target.alive:
+	if not target.on_map():
 		return ev
 	target.hp -= amount
 	ev.append({"type": "damage", "unit": target.id, "amount": amount, "hp": max(target.hp, 0)})
@@ -645,6 +700,19 @@ func _damage(target: Unit, amount: int, source: Unit) -> Array:
 
 # ---------------------------------------------------------------- mission result
 
+## "" while the battle runs; then "victory" (no alien left on the map), "evacuated" (no soldier left on
+## the map and at least one got out through an evac zone) or "defeat" (every soldier dead).
+func outcome() -> String:
+	if winner == -1:
+		return ""
+	if winner == Unit.Side.VIGIL:
+		return "victory"
+	for u in units:
+		if u.side == Unit.Side.VIGIL and u.extracted:
+			return "evacuated"
+	return "defeat"
+
+
 ## The MissionResult contract (ROADMAP §5). Reads finished battle state; writes nothing.
 ## Empty until the battle has a winner.
 func mission_result() -> Dictionary:
@@ -657,12 +725,12 @@ func mission_result() -> Dictionary:
 		if u.side == Unit.Side.VIGIL:
 			soldiers.append({"roster_id": u.roster_id, "alive": u.alive, "hp_start": u.hp_start,
 				"hp_end": max(u.hp, 0), "kills": u.kills, "shots": u.shots, "hits": u.hits,
-				"killed_by": u.killed_by})
+				"killed_by": u.killed_by, "extracted": u.extracted})
 		elif not u.alive:
 			killed[u.kind] = int(killed.get(u.kind, 0)) + 1
 			if winner == Unit.Side.VIGIL:
 				recovered.append(u.kind + "_corpse")
-	return {"outcome": "victory" if winner == Unit.Side.VIGIL else "defeat", "turns": turn,
+	return {"outcome": outcome(), "turns": turn,
 		"soldiers": soldiers, "aliens_killed": killed, "recovered": recovered}
 
 
@@ -698,7 +766,7 @@ func _check_winner() -> Array:
 	if living(Unit.Side.ALIEN).is_empty():
 		winner = Unit.Side.VIGIL
 	elif living(Unit.Side.VIGIL).is_empty():
-		winner = Unit.Side.ALIEN
+		winner = Unit.Side.ALIEN  # the field is the aliens'; outcome() tells a wipe from an evacuation
 	else:
 		return []
-	return [{"type": "game_over", "winner": winner}]
+	return [{"type": "game_over", "winner": winner, "outcome": outcome()}]

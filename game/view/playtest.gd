@@ -147,10 +147,10 @@ func summary() -> Dictionary:
 	var killed := {}
 	for u in b.units:
 		if u.side == 0:
-			soldiers.append({"name": u.name, "role": u.role, "alive": u.alive, "hp": max(u.hp, 0), "max_hp": u.max_hp})
+			soldiers.append({"name": u.name, "role": u.role, "alive": u.alive, "extracted": u.extracted, "hp": max(u.hp, 0), "max_hp": u.max_hp})
 		elif not u.alive:
 			killed[u.kind] = killed.get(u.kind, 0) + 1
-	var out := {"seed": b.seed_value, "outcome": ["victory", "defeat"][b.winner] if b.winner != -1 else "unfinished",
+	var out := {"seed": b.seed_value, "outcome": b.outcome() if b.winner != -1 else "unfinished",
 		"turns": b.turn, "commands": b.command_log.size(), "soldiers": soldiers, "aliens_killed": killed,
 		"seconds": (Time.get_ticks_msec() - _started_msec) / 1000, "build": build,
 		"log": log_path.get_file()}
