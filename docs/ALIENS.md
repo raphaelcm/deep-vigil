@@ -14,7 +14,7 @@
 4. **Senses are simulated** (SPEC §5.3). Each species has a sense profile, and the AI acts only on what that species could perceive.
 5. **Silhouettes first.** Every unit should be identifiable from its outline alone at the default camera zoom, at night, under the tracker. Detail is a bonus, not a requirement.
 6. **Colors are coded.**
-   - Concord organics are wet black with bioluminescent accents. The accent color identifies the role: cyan means psionic, violet means Brood, amber means engineered war-forms.
+   - Concord organics are wet black with matte colour markings; they do not glow. The marking colour identifies the role: cyan means psionic, violet means Brood, amber means engineered war-forms. (Creator, 2026-12-13: maybe one type could glow, as a weakness traded for another advantage. Not decided.)
    - Meridian forces use human colors, marked with a corporate white and red.
 
 ---
@@ -118,7 +118,7 @@ Numbers are relative bands, not final stats:
   - Interrogating a Cantor gives the *Web Decoder* (signal-decoding sensors) and the first psi implant research.
 - **First appearance:** Act 1.
 - **Distress hook:** a soldier you love turns their rifle on the squad.
-- **Silhouette and audio:** a small, hunched shape with a glowing cyan crest. A rustling, overlapping whisper that rises in pitch when psionics are in use.
+- **Silhouette and audio:** a small, hunched shape with a cyan-marked crest. A rustling, overlapping whisper that rises in pitch when psionics are in use.
 
 ### 3.2 Drifters: aerial skirmishers (client)
 
@@ -193,7 +193,7 @@ Numbers are relative bands, not final stats:
 - **Role:** prepare the host civilization. They sit inside governments, crowds, and potentially **your own roster** (SPEC §7, paranoia).
 - **Biology:**
   - Grown from abducted human stock on a Bloom-tissue frame.
-  - Outwardly human, but with tells: body temperature slightly low, heart rate slightly irregular, faint bioluminescence under stress.
+  - Outwardly human, but with tells: body temperature slightly low, heart rate slightly irregular.
   - Under pressure or when commanded, the frame **unfolds** into a combat form.
 - **Senses:** human-normal, plus a psionic link to the nearest Whisperer web.
 - **Ranks:**
@@ -223,7 +223,7 @@ Numbers are relative bands, not final stats:
 - **Distress hook:** who do you shoot? And who did they used to be?
 - **Silhouette and audio:**
   - Disguised: a normal human.
-  - Unfolded: the human outline splits open into a too-tall, ribbed frame with a violet glow.
+  - Unfolded: the human outline splits open into a too-tall, ribbed frame with violet markings.
   - A wet tearing sound, and the tracker suddenly showing a blip where a "civilian" was.
 
 ### 3.5 The Brood line: reproduction (Brood)

@@ -649,9 +649,9 @@ Other mechanics that echo the Chryssalid cascade: **cocooned civilians** on maps
   - Strong, simple materials. Lighting carries the mood.
 - **Palette:**
   - Human side: olive drab, gunmetal, sodium orange, warning yellow.
-  - Alien side: wet black, bioluminescent cyan and violet, iridescence.
+  - Alien side: wet black, matte cyan and violet markings, iridescence. Aliens do not glow (see ART_DIRECTION.md).
   - The two sides never share a color, so the player can read the battlefield instantly.
-- **Creatures:** silhouette first (an *Attack the Block* lesson). Animation, glow and sound carry the horror, not polygon count.
+- **Creatures:** silhouette first (an *Attack the Block* lesson). Animation, silhouette and sound carry the horror, not polygon count.
 - **Diegetic UI:**
   - Green-phosphor CRT, scanlines and blocky vector graphics, laid out like a tactical console.
   - A **motion-tracker widget** and a **biomonitor strip** for each soldier, with heart-rate traces that spike under stress.

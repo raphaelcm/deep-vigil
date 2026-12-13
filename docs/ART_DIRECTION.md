@@ -30,7 +30,7 @@ Floodlight now drives the tactical view: `game/view/look/floodlight.gd`, with it
 | Filmic tonemap, -15% saturation | **Linear, exposure 1, no grading** | Grading also changed the overlays' colours (move bands, rings, labels). Brightness moved into the lights. |
 | Metallic trims | Matte | With nothing to reflect, metal tops read as holes. |
 | Sodium and emergency lamps placed by hand | Placed from the map (full walls, spaced out); a lamp dies with its wall | No lamp data in the sim; same seed, same lighting. |
-| Suit lamps, alien glow, hazard stripes on half cover | Kept as-is; aliens' glow goes out when they die | These are the readability rules that make the dark work. |
+| Suit lamps, hazard stripes on half cover | Kept as-is | These are the readability rules that make the dark work. (The mockup's alien glow was dropped; see the next section.) |
 
 Placeholder bodies (capsules, a box) stay. Frame time on the M3: GPU about 1.4–1.8 ms per frame (gray-box: 0.7 ms).
 
@@ -40,7 +40,7 @@ Placeholder bodies (capsules, a box) stay. Frame time on the M3: GPU about 1.4�
 - Soldier light: fine for now. When soldier and equipment models are fleshed out, mount the light on the **weapon**, not the head (a head lamp makes the head a target).
 - Move-band styling on the dark floor (the amber 3rd/4th pip bands dominate): deferred.
 - Hidden-movement screen: chose the full-screen tracker scope (mockup A, `game/art_lab/dread_tracker.tscn`). Now in the game: `game/view/look/tracker_screen.gd`.
-- **Aliens do not glow as a rule**: it makes them too easy to see. Perhaps one or two kinds have bioluminescence as a weakness (easier to spot at night) in exchange for other strengths. Which ones is deferred. (This narrows ALIENS.md §1, which gives all Concord organics bioluminescent accents.) In the game, role accents are now matte colour and aliens cast no light.
+- **Aliens do not glow.** Glow makes them too easy to see. The creator's only opening (2026-12-13): *maybe* one alien type *could* glow, as a disadvantage traded for some other advantage. That is a possibility to weigh in alien design, not a plan. In the game, role colours are matte paint and aliens cast no light. ALIENS.md and SPEC §9 were updated to match.
 - **Lighting should be natural to the mission**, not placed by rule. Day outdoors: daylight. Night, urban: city lights. Night, rural: little or no light, so soldiers carry and throw flares. Indoors: lit only if it makes sense (a landed, powered alien craft is lit; a shot-down one is not). The automatic wall lamps are a stand-in until maps carry this.
 
 ---
