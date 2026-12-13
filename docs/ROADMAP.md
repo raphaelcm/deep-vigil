@@ -205,6 +205,6 @@ Polish items noticed in play. Batched, not single-threaded.
   - A soldier left behind at take-off is **captured**, effectively dead; a rescue mission may come later. Campaign screens say "Captured" (MissionResult is unchanged: `killed_by` "left_behind").
   - No outside playtesters yet: build much more first.
 - Tone and how far the horror goes, within SPEC §3.4.
-- Difficulty targets.
+- Difficulty targets. **Creator direction 2026-12-13, in their words:** "The fun is in the balance. There needs to be real risk. And rookies will run more risk than experienced soldiers. It shouldn't be common for all rookies to die. Nor should it be common for no rookies to die." Exact numbers are still the creator's call, from balance data.
 - What gets cut when something is late or not fun.
 - Whether a milestone's exit criterion was met.
