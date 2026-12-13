@@ -25,6 +25,14 @@ var move_credit: float = 0.0  # tiles already paid for by a movement pip but not
 var overwatch: int = 0
 var alive: bool = true
 
+# Mission bookkeeping (read by Battle.mission_result; no effect on combat).
+var roster_id: int = -1   # soldier record this unit was built from; -1 for the default squad and aliens
+var hp_start: int = 0
+var kills: int = 0        # enemy units this unit killed (shots, strays and grenades)
+var shots: int = 0        # shots resolved, reaction shots included
+var hits: int = 0         # hits and grazes on the intended target
+var killed_by: String = ""  # kind of the unit that killed this one
+
 # Alien perception (filled by the Battle, read by the AI).
 var awareness: int = Awareness.UNAWARE
 var known: Dictionary = {}  # enemy unit id -> last known Vector2i

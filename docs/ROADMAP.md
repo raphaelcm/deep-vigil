@@ -71,20 +71,41 @@ Three to four agents run at once, each on its own module with tests. More than t
 The boundary between a battle and the campaign. W-Soldiers produces it from a finished battle; W-Strategy consumes it. Neither depends on the other's internals.
 
 ```gdscript
-# Dictionary returned by battle.mission_result() once battle.winner != -1
+# Dictionary returned by battle.mission_result() once battle.winner != -1 ({} before that)
 {
-  "outcome": "victory" | "defeat",          # retreat/extraction comes later
+  "outcome": "victory" | "defeat",          # retreat/extraction comes later; until then defeat = every soldier dead
   "turns": int,
   "soldiers": [                              # one entry per soldier deployed
-    { "roster_id": int, "alive": bool, "hp_start": int, "hp_end": int,
-      "kills": int, "shots": int, "hits": int }
+    { "roster_id": int,                      # -1 for the default squad (Battle.new(seed) without a squad)
+      "alive": bool, "hp_start": int, "hp_end": int,
+      "kills": int,                          # enemies killed by shots, strays or grenades
+      "shots": int, "hits": int,             # resolved shots incl. reaction fire; hits include grazes on the intended target
+      "killed_by": String }                  # kind of the killer ("whisperer", "rattler", "soldier" = friendly fire); "" if alive
   ],
   "aliens_killed": { "<kind>": int },        # e.g. {"whisperer": 3, "rattler": 1}
-  "recovered": [ "<item id>" ],              # corpses/tech left on a won field
+  "recovered": [ "<kind>_corpse" ],          # one per dead alien on a won field; [] on defeat. Item ids are "<kind>_corpse" for now
 }
 ```
 
-Battle input, symmetrically: `Battle.new(seed, setup_units, squad)` where `squad` is an optional array of soldier records from the roster; without it the battle spawns its default squad as now. Fields may be added; existing fields don't change meaning without updating this section.
+Battle input, symmetrically: `Battle.new(seed, setup_units, squad)` where `squad` is an optional array of **combat records** from `roster.squad_for(ids)`: `{roster_id, name, role, weapon, max_hp, aim, mobility, reactions}`. The battle reads only those fields and never sees the roster; at most 4 records (the map has 4 Vigil spawns). Without a squad the battle spawns its default squad exactly as before. `battle.squad_records` holds a copy of the squad given (`[]` for the default squad) so a replay header can record it; a replay of a roster battle must pass it back as `Battle.new(seed, true, header.squad)` (`replay.gd` still calls `Battle.new(seed)`: W-Playtest).
+
+**Difficulty is not a battle input yet.** `campaign.launch()` returns a tier 1–6, but the battle always spawns the same 6 aliens. Deciding what a tier means (alien count, kinds, stats) is balance and content work, so it belongs with W-Balance/W-Content, not to the roster; when it lands it becomes a fourth `Battle.new` argument and is echoed in `MissionResult`. Fields may be added; existing fields don't change meaning without updating this section.
+
+### Shared contract: the roster's public API (`game/sim/roster.gd`)
+
+The campaign owns the clock and chooses missions; the roster owns soldiers. Neither reaches into the other. The campaign (or the game flow above it) calls:
+
+| Call | Reads | Writes | Does NOT touch |
+|---|---|---|---|
+| `Roster.new(seed, starting_size = 8)` | seed | a starting roster | — |
+| `available()` / `can_deploy(s)` | records | — | — |
+| `squad_for(ids)` | records | combat records for `Battle.new` | the records themselves |
+| `apply_mission_result(result)` | a `MissionResult` | deaths, wounds, fatigue, XP, promotions; returns story events `{type: death\|wound\|promotion\|callsign, id, ...}` | funding, threat, research (the campaign reads the same `MissionResult` for those) |
+| `advance_days(n)` | days passing | wound recovery, fatigue recovery | the clock itself (the campaign calls this when its clock moves) |
+| `recruit(cls = "")` | — | a new record | recruit pools and costs (campaign decides when and how many) |
+| `memorial()`, `active()`, `display_name(s)`, `to_data()` / `Roster.from_data(d)` | records | — | — |
+
+Soldier records are plain JSON-safe Dictionaries; their field list is the docblock at the top of `roster.gd`.
 
 ### Wave 1
 

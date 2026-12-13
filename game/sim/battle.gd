@@ -42,6 +42,7 @@ var turn: int = 1
 var side: int = Unit.Side.VIGIL
 var winner: int = -1
 var command_log: Array = []
+var squad_records: Array = []        # the squad input as given (copy); [] for the default squad. Replay headers record it.
 var vigil_visible: Dictionary = {}   # tiles currently seen by Vigil
 var vigil_seen: Dictionary = {}      # tiles ever seen by Vigil (remembered)
 var ai_driver = null                 # set by the owner: object with take_turn(battle) -> Array
@@ -50,13 +51,18 @@ var _los_rev: int = -1
 var _vis_cache: Dictionary = {}      # unit id -> [pos, revision, tiles]
 
 
-func _init(seed: int = 1, setup_units: bool = true) -> void:
+## squad: optional combat records from Roster.squad_for (ROADMAP §5). Empty spawns the default squad.
+func _init(seed: int = 1, setup_units: bool = true, squad: Array = []) -> void:
 	seed_value = seed
 	rng.seed = seed
+	squad_records = squad.duplicate(true)
 	if setup_units:
 		var gen := MapGen.generate(seed)
 		map = gen["map"]
-		_spawn_squad(gen["vigil_spawns"])
+		if squad.is_empty():
+			_spawn_squad(gen["vigil_spawns"])
+		else:
+			_spawn_roster_squad(gen["vigil_spawns"], squad)
 		_spawn_aliens(gen["alien_spawns"])
 		_begin_side(Unit.Side.VIGIL)
 		update_vision()
@@ -66,6 +72,7 @@ func _init(seed: int = 1, setup_units: bool = true) -> void:
 
 func add_unit(u: Unit) -> Unit:
 	u.id = units.size()
+	u.hp_start = u.hp
 	units.append(u)
 	return u
 
@@ -88,6 +95,29 @@ func _spawn_squad(spawns: Array) -> void:
 		u.reactions = rng.randi_range(35, 60)
 		u.vision = 16.0
 		u.weapon = WEAPONS[roles[i][1]]
+		u.grenades = 1
+		add_unit(u)
+
+
+## Builds soldiers from roster combat records. Reads only the fields Roster.squad_for writes; draws no RNG.
+func _spawn_roster_squad(spawns: Array, squad: Array) -> void:
+	assert(squad.size() <= spawns.size(), "squad larger than the map's spawn points")
+	for i in range(squad.size()):
+		var r: Dictionary = squad[i]
+		var u := Unit.new()
+		u.side = Unit.Side.VIGIL
+		u.kind = "soldier"
+		u.roster_id = r["roster_id"]
+		u.name = r["name"]
+		u.role = r["role"]
+		u.pos = spawns[i]
+		u.max_hp = r["max_hp"]
+		u.hp = u.max_hp
+		u.aim = r["aim"]
+		u.mobility = r["mobility"]
+		u.reactions = r["reactions"]
+		u.vision = 16.0
+		u.weapon = WEAPONS[r["weapon"]]
 		u.grenades = 1
 		add_unit(u)
 
@@ -540,6 +570,9 @@ func _resolve_shot(u: Unit, target: Unit, mode: String, reaction: bool) -> Array
 		result = "hit"
 	elif chance > 0 and roll < chance + GRAZE_BAND and not u.is_melee():
 		result = "graze"
+	u.shots += 1
+	if result != "miss":
+		u.hits += 1
 	var shot := {"type": "shot", "unit": u.id, "target": target.id, "mode": mode, "chance": chance,
 		"roll": roll, "result": result, "from": u.pos, "to": target.pos, "impact": Los.center(target.pos)}
 	ev.append(shot)
@@ -600,11 +633,37 @@ func _damage(target: Unit, amount: int, source: Unit) -> Array:
 	if target.hp <= 0:
 		target.alive = false
 		target.overwatch = 0
+		target.killed_by = source.kind if source != null else "unknown"
+		if source != null and source.side != target.side:
+			source.kills += 1
 		ev.append({"type": "death", "unit": target.id})
 	elif target.side == Unit.Side.ALIEN and source != null:
 		target.known[source.id] = source.pos
 		target.awareness = Unit.Awareness.ENGAGED
 	return ev
+
+
+# ---------------------------------------------------------------- mission result
+
+## The MissionResult contract (ROADMAP §5). Reads finished battle state; writes nothing.
+## Empty until the battle has a winner.
+func mission_result() -> Dictionary:
+	if winner == -1:
+		return {}
+	var soldiers: Array = []
+	var killed: Dictionary = {}
+	var recovered: Array = []
+	for u in units:
+		if u.side == Unit.Side.VIGIL:
+			soldiers.append({"roster_id": u.roster_id, "alive": u.alive, "hp_start": u.hp_start,
+				"hp_end": max(u.hp, 0), "kills": u.kills, "shots": u.shots, "hits": u.hits,
+				"killed_by": u.killed_by})
+		elif not u.alive:
+			killed[u.kind] = int(killed.get(u.kind, 0)) + 1
+			if winner == Unit.Side.VIGIL:
+				recovered.append(u.kind + "_corpse")
+	return {"outcome": "victory" if winner == Unit.Side.VIGIL else "defeat", "turns": turn,
+		"soldiers": soldiers, "aliens_killed": killed, "recovered": recovered}
 
 
 func _terrain_edge(tile: Vector2i, s: String, amount: int) -> Dictionary:
