@@ -11,6 +11,7 @@ const MapGen = preload("res://sim/map_gen.gd")
 const Battle = preload("res://sim/battle.gd")
 const AI = preload("res://sim/ai.gd")
 const Replay = preload("res://sim/replay.gd")
+const CampaignTests = preload("res://tests/test_campaign.gd")
 
 var failures := 0
 var passes := 0
@@ -34,6 +35,7 @@ func _init() -> void:
 	test_determinism()
 	test_full_games()
 	test_replay_round_trip()
+	CampaignTests.new().run(self)
 	print("\n%d passed, %d failed (%d ms)" % [passes, failures, Time.get_ticks_msec() - t0])
 	quit(1 if failures > 0 else 0)
 
