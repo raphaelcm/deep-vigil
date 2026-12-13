@@ -34,6 +34,13 @@ Floodlight now drives the tactical view: `game/view/look/floodlight.gd`, with it
 
 Placeholder bodies (capsules, a box) stay. Frame time on the M3: GPU about 1.4–1.8 ms per frame (gray-box: 0.7 ms).
 
+**Creator feedback on the in-game look (2026-12-13):**
+- Brightness is about right; keep tuning as content arrives.
+- Hazard stripes on all half cover are fine for now. Environments should become more realistic later.
+- Soldier light: fine for now. When soldier and equipment models are fleshed out, mount the light on the **weapon**, not the head (a head lamp makes the head a target).
+- Move-band styling on the dark floor (the amber 3rd/4th pip bands dominate): deferred.
+- Hidden-movement screen: wants to see ideas that borrow the simple tracker look (see the decision above).
+
 ---
 
 **Original recommendation (before the decision):** **A (Floodlight)** for the world. Use **B (Phosphor)** as the tracker and hidden-movement view, which SPEC §9 already calls for. Keep **C (Dither)** in reserve: it is a filter you can switch on later if mixed-source assets stop matching. Section 6 explains why. The decision is yours.
