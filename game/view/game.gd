@@ -126,7 +126,7 @@ func _strategy() -> void:
 		if id == "recruit":
 			var r: Dictionary = flow.recruit()
 			if not r.is_empty():
-				recent.append("Enlisted: %s, %s." % [flow.roster.display_name(r), r["class"]])
+				recent.append("Enlisted: %s, %s." % [Flow.ranked(r), r["class"]])
 		elif flow.hire_scientist():
 			recent.append("Hired a scientist.")
 		_save()
@@ -191,12 +191,12 @@ func _on_mission_over(result: Dictionary) -> void:
 			if int(e["roster_id"]) == int(r["roster_id"]):
 				var s: Dictionary = flow.roster.get_soldier(int(r["roster_id"]))
 				if e["alive"]:
-					lines.append(["%s: %s, %d/%d HP, %d kill%s." % [flow.roster.display_name(s), "got out on the dropship" if e.get("extracted", false) else "came home",
+					lines.append(["%s: %s, %d/%d HP, %d kill%s." % [Flow.ranked(s), "got out on the dropship" if e.get("extracted", false) else "came home",
 						int(e["hp_end"]), int(e["hp_start"]), int(e["kills"]), "" if int(e["kills"]) == 1 else "s"], Ui.C_TEXT])
 				elif e.get("left_behind", false):
-					lines.append(["%s: left behind." % flow.roster.display_name(s), Ui.C_BAD])
+					lines.append(["%s: left behind." % Flow.ranked(s), Ui.C_BAD])
 				else:
-					lines.append(["%s: did not come home." % flow.roster.display_name(s), Ui.C_BAD])
+					lines.append(["%s: did not come home." % Flow.ranked(s), Ui.C_BAD])
 	lines.append(["", Ui.C_DIM])
 	recent = []
 	for e in events:
@@ -289,7 +289,7 @@ func _ending() -> void:
 		left.add_child(Ui.label("Nobody was lost.", 16, Ui.C_DIM))
 	for s in dead:
 		var by: String = s["death"]["killed_by"]
-		left.add_child(Ui.label("✝ %s · %s · %s" % [flow.roster.display_name(s), _record(s),
+		left.add_child(Ui.label("✝ %s · %s · %s" % [Flow.ranked(s), _record(s),
 			"left behind" if by == "left_behind" else "killed " + Flow.cause_of_death(by)], 16))
 	var right := Ui.vbox(cols, 6)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -297,7 +297,7 @@ func _ending() -> void:
 	var alive: Array = flow.roster.active().duplicate()
 	alive.sort_custom(func(a, b): return int(a["kills"]) > int(b["kills"]))
 	for s in alive.slice(0, 10):
-		right.add_child(Ui.label("%s · %s" % [flow.roster.display_name(s), _record(s)], 16))
+		right.add_child(Ui.label("%s · %s" % [Flow.ranked(s), _record(s)], 16))
 	var row := Ui.hbox(page, 12)
 	Ui.spacer(row)
 	var again := Ui.button(row, "New campaign", 17)

@@ -16,6 +16,7 @@ func run(runner) -> void:
 	test_recruit_and_scientist()
 	test_armor_loadout()
 	test_evacuation()
+	test_names()
 	test_loop_with_real_battles_and_saves()
 
 
@@ -87,6 +88,16 @@ func test_evacuation() -> void:
 	t.check(texts.any(func(x): return "EVACUATED" in x), "flow: the campaign calls an evacuation an evacuation")
 	t.check(f.campaign.missions_lost == 1 and f.roster.memorial().size() == 1, "flow: an evacuation is a lost mission; the left-behind are on the memorial")
 	t.check(f.campaign.items.has("rattler_corpse") and not f.campaign.items.has("alloy"), "flow: corpses in the dropship come home; site salvage does not")
+
+
+func test_names() -> void:
+	var f = Flow.new(3)
+	var s: Dictionary = f.roster.get_soldier(0)
+	t.check(Flow.call_name(s) == s["surname"] and Flow.ranked(s) == "Rct. " + s["surname"], "names: surname until a callsign is earned")
+	s["callsign"] = "Moth"
+	s["rank"] = 1
+	t.check(Flow.call_name(s) == "Moth" and Flow.ranked(s) == "Pvt. Moth", "names: the callsign once earned")
+	t.check(f.soldier_text({"type": "wound", "id": 0, "hp_lost": 2, "days": 6}).begins_with("Wounded: Pvt. Moth "), "names: story lines use the callsign")
 
 
 ## Many weeks with real battles. A twin flow is saved to JSON and reloaded at every step,

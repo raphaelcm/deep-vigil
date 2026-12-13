@@ -49,8 +49,13 @@ const SURNAMES := ["Okafor", "Lindqvist", "Reyes", "Tanaka", "Moreau", "Kowalski
 	"Mbeki", "Sato", "Ferreira", "Ivanova", "Brennan", "Castillo", "Adeyemi", "Larsen",
 	"Quispe", "Nakamura", "Oyelaran", "Petrov", "Dubois", "Mendes", "Halvorsen", "Achterberg",
 	"Rahman", "Szabo", "Kaur", "Delacroix", "Muller", "Abara", "Vance", "Ortega"]
+## A callsign is never reused, not even a dead soldier's (creator, 2026-12-13): it belongs to that soldier.
 const CALLSIGNS := ["Moth", "Deacon", "Sparrow", "Tinker", "Ghost", "Brick", "Halo", "Saint", "Rook", "Wick",
-	"Lantern", "Hollow", "Magpie", "Anvil", "Cinder", "Patch", "Static", "Ferry", "Bishop", "Thistle"]
+	"Lantern", "Hollow", "Magpie", "Anvil", "Cinder", "Patch", "Static", "Ferry", "Bishop", "Thistle",
+	"Kettle", "Flint", "Gravel", "Juniper", "Latch", "Marrow", "Needle", "Oakum", "Pilgrim", "Quarry",
+	"Rivet", "Shale", "Tallow", "Umber", "Vesper", "Warden", "Yarrow", "Bramble", "Cobble", "Dusk",
+	"Ember", "Fable", "Grackle", "Harrow", "Ingot", "Jackdaw", "Kestrel", "Loam", "Mortar", "Nettle",
+	"Orrin", "Plover", "Quill", "Rasp", "Sorrel", "Tern", "Vane", "Whit", "Barrow", "Clinker"]
 
 var soldiers: Array = []   # every soldier ever enlisted, dead ones included (the memorial reads them)
 var day: int = 0
@@ -111,12 +116,11 @@ func _fresh_surname() -> String:
 
 func _fresh_callsign() -> String:
 	var used := {}
-	for s in soldiers:
-		if s["status"] == "active":
-			used[s["callsign"]] = true
+	for s in soldiers:  # the dead keep theirs
+		used[s["callsign"]] = true
 	var free: Array = CALLSIGNS.filter(func(n): return not used.has(n))
 	if free.is_empty():
-		free = CALLSIGNS
+		return ""  # all taken: the soldier keeps the surname
 	return free[rng.randi_range(0, free.size() - 1)]
 
 
@@ -223,7 +227,8 @@ func _promote(s: Dictionary) -> Array:
 		ev.append({"type": "promotion", "id": s["id"], "rank": RANKS[s["rank"]], "gains": gains})
 		if s["callsign"] == "":
 			s["callsign"] = _fresh_callsign()
-			ev.append({"type": "callsign", "id": s["id"], "callsign": s["callsign"]})
+			if s["callsign"] != "":
+				ev.append({"type": "callsign", "id": s["id"], "callsign": s["callsign"]})
 	return ev
 
 

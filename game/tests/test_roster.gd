@@ -129,6 +129,16 @@ func test_promotion() -> void:
 	t.check(s["rank"] == 1 and s["aim"] == aim0 + 4 and s["callsign"] != "", "promotion raises stats and earns a callsign")
 	t.check(ev.any(func(e): return e["type"] == "promotion") and ev.any(func(e): return e["type"] == "callsign"), "promotion events reported")
 	t.check(r.squad_for([2])[0]["name"].begins_with(s["surname"] + " \""), "battle name is surname then callsign")
+	var dead_sign: String = s["callsign"]
+	s["status"] = "kia"
+	var taken := {}
+	for i in range(80):
+		var c: String = r._fresh_callsign()
+		taken[c] = true
+		var n: Dictionary = r.recruit()
+		n["callsign"] = c
+	t.check(not taken.has(dead_sign), "a dead soldier's callsign is never given out again")
+	t.check(taken.has("") and taken.size() == r.CALLSIGNS.size(), "callsigns never repeat; when all are taken, none is given")
 	var lone: Dictionary = r.get_soldier(3)
 	r.apply_mission_result(fake_result("defeat", [entry(3, true, 8, 8)]))
 	t.check(lone["xp"] == Roster.XP_SURVIVE and lone["rank"] == 0, "no promotion below the threshold")

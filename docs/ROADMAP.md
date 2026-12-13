@@ -188,9 +188,8 @@ Polish items noticed in play. Batched, not single-threaded.
 - Tight squads block a lot of overwatch: is the 8-tile stray overshoot too punishing?
 - Synthesized sounds need a listening pass (levels, harshness).
 - Dread screen is plain black; needs art (W-Dread).
-- Campaign: a dead soldier's callsign goes back in the pool, so a recruit can later earn "Wick" too. Poignant or confusing?
 - Campaign: incidents show a tier that changes nothing in battle until difficulty is a battle input.
-- Campaign: the debrief and week report are lists of sentences; worth a pass once real play shows what people read.
+- Campaign: the debrief and week report are lists of sentences. Creator, 2026-12-13: fine for now, may improve later.
 
 ## 7. Decisions only the creator makes
 
@@ -201,6 +200,7 @@ Polish items noticed in play. Batched, not single-threaded.
   - Missions get an evac zone: survivors can be pulled out, so a lost mission need not be a wipe (SPEC §5.7). One evac type first (the start zone); variants are in the feel backlog.
   - **Evac is a landed craft** (creator, 2026-12-13): extraction is the craft taking off; whatever and whoever is inside goes, everyone outside is left behind and lost. Corpses inside the craft come home. A "rope" extraction (soldiers pulled up one by one) may come later; a soldier who leaves that way before the rest win gets no victory XP.
   - The Descent stays one shot, with a clear warning before launch, and the player chooses when to go.
+  - Soldiers are called by callsign, or by surname until one is earned; the full "Surname "Callsign"" only as a header on a soldier's detail card. A callsign is never reused, not even a dead soldier's (when all are taken, a promoted soldier keeps the surname).
   - No outside playtesters yet: build much more first.
 - Tone and how far the horror goes, within SPEC §3.4.
 - Difficulty targets.

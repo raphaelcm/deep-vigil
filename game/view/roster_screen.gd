@@ -95,7 +95,7 @@ func _table(parent: Control, picking: bool) -> void:
 			var sid: int = int(s["id"])
 			cb.toggled.connect(func(on): _toggle(sid, on, cb))
 			grid.add_child(cb)
-		grid.add_child(Ui.label(flow.roster.display_name(s), 17, tone))
+		grid.add_child(Ui.label(Flow.call_name(s), 17, tone))
 		grid.add_child(Ui.label(s["class"], 15, tone))
 		var rank: int = int(s["rank"])
 		var xp_text := "%s (%d" % [Roster.RANKS[rank], int(s["xp"])]
@@ -137,9 +137,9 @@ func _memorial(parent: Control) -> void:
 	for s in dead:
 		var d: Dictionary = s["death"]
 		var by: String = d["killed_by"]
-		var mates: Array = (d["squadmates"] as Array).map(func(id): return flow.roster.get_soldier(int(id))["surname"])
+		var mates: Array = (d["squadmates"] as Array).map(func(id): return Flow.call_name(flow.roster.get_soldier(int(id))))
 		var row := Ui.hbox(box, 14)
-		var n := Ui.label("✝ " + flow.roster.display_name(s), 17)
+		var n := Ui.label("✝ " + Flow.ranked(s), 17)
 		n.custom_minimum_size = Vector2(300, 0)
 		row.add_child(n)
 		row.add_child(Ui.label("%s · %d mission%s · %d kill%s · %s in week %d%s" % [s["class"],

@@ -129,7 +129,7 @@ func recruit() -> Dictionary:
 	if not campaign.purchase("recruit"):
 		return {}
 	var s: Dictionary = roster.recruit()
-	chronicle.append("W%02d  Enlisted: %s, %s." % [campaign.week, roster.display_name(s), s["class"]])
+	chronicle.append("W%02d  Enlisted: %s, %s." % [campaign.week, ranked(s), s["class"]])
 	return s
 
 
@@ -143,9 +143,20 @@ func set_research(id: String) -> bool:
 
 # ---------------------------------------------------------------- text
 
+## What a soldier is called (creator's rule): the callsign, or the surname until one is earned.
+## Same rule as the battle view's _short(). The full "Surname "Callsign"" is for a detail header only.
+static func call_name(s: Dictionary) -> String:
+	return s["surname"] if String(s["callsign"]) == "" else s["callsign"]
+
+
+## Rank and name: "Pvt. Lantern".
+static func ranked(s: Dictionary) -> String:
+	return "%s %s" % [Roster.RANK_ABBR[int(s["rank"])], call_name(s)]
+
+
 func soldier_text(e: Dictionary) -> String:
 	var s: Dictionary = roster.get_soldier(int(e["id"]))
-	var who: String = roster.display_name(s)
+	var who: String = ranked(s)
 	match e["type"]:
 		"death":
 			var by: String = e["killed_by"]
@@ -158,9 +169,9 @@ func soldier_text(e: Dictionary) -> String:
 			var gains: Array = []
 			for stat in e["gains"]:
 				gains.append("+%s %s" % [str(e["gains"][stat]), "HP" if stat == "max_hp" else stat])
-			return "Promoted: %s to %s (%s)." % [s["surname"], e["rank"], ", ".join(gains)]
+			return "Promoted: %s to %s (%s)." % [call_name(s), e["rank"], ", ".join(gains)]
 		"callsign":
-			return "%s has earned a callsign: \"%s\"." % [s["surname"], e["callsign"]]
+			return "%s has earned a callsign: from now on, \"%s\"." % [s["surname"], e["callsign"]]
 	return ""
 
 
