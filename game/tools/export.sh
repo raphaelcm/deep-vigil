@@ -16,7 +16,7 @@ echo "== tests"
 
 COMMIT="$(git rev-parse --short HEAD)"
 DIRTY=""
-[ -n "$(git status --porcelain -- . 2>/dev/null)" ] && DIRTY="-dirty"
+[ -n "$(git status --porcelain --untracked-files=no -- . 2>/dev/null)" ] && DIRTY="-dirty"
 VERSION="$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)"
 printf '{"version": "%s", "commit": "%s%s", "built": "%s"}\n' "$VERSION" "$COMMIT" "$DIRTY" "$(date -u +%Y-%m-%dT%H:%MZ)" > build_info.json
 echo "== build $VERSION ($COMMIT$DIRTY)"
