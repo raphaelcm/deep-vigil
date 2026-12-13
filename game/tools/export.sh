@@ -28,3 +28,4 @@ rm -rf export && mkdir -p export/windows
 echo "$VERSION+$COMMIT$DIRTY" > export/userversion.txt
 echo "== done"
 ls -lh export/*.zip
+rm -f build_info.json   # the stamp belongs to the exported builds only; editor runs report "dev"

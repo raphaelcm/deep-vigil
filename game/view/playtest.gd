@@ -79,8 +79,7 @@ func _open(b) -> void:
 	if _file == null:
 		push_error("playtest: cannot write %s" % log_path)
 		return
-	_file.store_line(JSON.stringify({"type": "header", "format": Replay.FORMAT, "seed": b.seed_value,
-		"build": build, "started": Time.get_datetime_string_from_system(true) + "Z"}))
+	_file.store_line(Replay.header_line(b, {"build": build, "started": Time.get_datetime_string_from_system(true) + "Z"}))
 	_file.flush()
 
 

@@ -11,6 +11,7 @@ const MapGen = preload("res://sim/map_gen.gd")
 const Battle = preload("res://sim/battle.gd")
 const AI = preload("res://sim/ai.gd")
 const Replay = preload("res://sim/replay.gd")
+const Roster = preload("res://sim/roster.gd")
 const CampaignTests = preload("res://tests/test_campaign.gd")
 
 var failures := 0
@@ -337,8 +338,8 @@ func test_full_games() -> void:
 
 
 ## Plays a scripted battle, writes its log the way the playtest recorder does, then replays it.
-func _scripted_battle(seed: int, turns: int):
-	var b = Battle.new(seed)
+func _scripted_battle(seed: int, turns: int, squad: Array = []):
+	var b = Battle.new(seed, true, squad)
 	b.ai_driver = AI.new()
 	for turn in range(turns):
 		if b.winner != -1:
@@ -362,7 +363,7 @@ func _scripted_battle(seed: int, turns: int):
 
 
 func _log_text(b, end := true) -> String:
-	var lines: Array = [JSON.stringify({"type": "header", "format": Replay.FORMAT, "seed": b.seed_value})]
+	var lines: Array = [Replay.header_line(b)]
 	for i in range(b.command_log.size()):
 		lines.append(Replay.cmd_line(i, b.command_log[i]))
 	if end:
@@ -395,5 +396,17 @@ func test_replay_round_trip() -> void:
 			log2["commands"][i] = ["move", c[1], b2.units[c[1]].pos]
 			break
 	check(not Replay.verify(log2)["ok"], "a tampered log is reported as diverging")
+	# A roster squad (ROADMAP §5 squad input) must ride in the header, or the replay rebuilds the default squad.
+	var roster = Roster.new(9)
+	var ids: Array = roster.available().slice(0, 4).map(func(s): return s["id"])
+	var b3 = _scripted_battle(9, 30, roster.squad_for(ids))
+	var log3 := Replay.parse(_log_text(b3))
+	var r3: Dictionary = Replay.verify(log3)
+	var names_match := true
+	for i in range(ids.size()):
+		names_match = names_match and r3["battle"].units[i].roster_id == ids[i] and r3["battle"].units[i].name == b3.units[i].name
+	check(r3["ok"] and names_match and b3.command_log.size() > 20, "a roster-squad battle replays to the identical final state (%d commands)%s" % [b3.command_log.size(), "" if r3["ok"] else ": " + r3["error"]])
+	log3["header"].erase("squad")
+	check(not Replay.verify(log3)["ok"], "the same log without its squad is reported as diverging")
 	var v2i = Replay.decode(JSON.parse_string(JSON.stringify(Replay.encode(["move", 2, Vector2i(3, -4)]))))
 	check(v2i == ["move", 2, Vector2i(3, -4)], "commands survive the JSON encoding")
