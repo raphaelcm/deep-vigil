@@ -184,6 +184,7 @@ Polish items noticed in play. Batched, not single-threaded.
 - Overwatch: the always-on orange "blocker" lines were cut 2026-12-13 (creator: confusing). The held-shot beams and banner, shown only when a soldier actually holds fire, stay.
 - Pacing: playback was too fast (creator, 2026-12-13). All beats now run through `PACE` in `view/main.gd`; slowed once. Re-check in play.
 - Evac variants (creator idea, not critical path): start zone doubles as evac (**built 2026-12-13** as the landed dropship); a distant evac zone to reach; an evac zone the squad must clear or create. `battle.evac_zones` is data so these slot in.
+- Evac look (creator, 2026-12-13): the painted yellow EVAC pad is fine for now; eventually the zone should be a ship the soldiers can enter and exit (W-Content / art).
 - Tight squads block a lot of overwatch: is the 8-tile stray overshoot too punishing?
 - Synthesized sounds need a listening pass (levels, harshness).
 - Dread screen is plain black; needs art (W-Dread).
