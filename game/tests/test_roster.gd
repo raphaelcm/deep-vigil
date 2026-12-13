@@ -73,7 +73,7 @@ func test_mission_result() -> void:
 		for k in res["aliens_killed"]:
 			counted += int(res["aliens_killed"][k])
 		var kills: int = 0
-		var consistent := res["soldiers"].size() == 4
+		var consistent: bool = res["soldiers"].size() == 4
 		for e in res["soldiers"]:
 			kills += int(e["kills"])
 			consistent = consistent and (e["alive"] == (int(e["hp_end"]) > 0)) and int(e["hits"]) <= int(e["shots"]) \
@@ -111,8 +111,10 @@ func test_wounds_and_fatigue() -> void:
 	t.check(not r.can_deploy(s), "still wounded a day early")
 	r.advance_days(1)
 	t.check(r.can_deploy(s), "healed after the recovery time")
-	var f: Dictionary = r.get_soldier(1)
-	r.apply_mission_result(fake_result("victory", [entry(1, true, 8, 8)]))
+	var f: Dictionary = r.get_soldier(3)
+	r.apply_mission_result(fake_result("victory", [entry(3, true, 8, 8)]))
+	t.check(r.can_deploy(f), "one mission tires but does not exhaust")
+	r.apply_mission_result(fake_result("victory", [entry(3, true, 8, 8)]))
 	t.check(int(f["fatigue"]) >= Roster.FATIGUE_EXHAUSTED and not r.can_deploy(f), "two missions without rest exhaust a soldier")
 	r.advance_days(1)
 	t.check(r.can_deploy(f), "a day's rest lets them deploy again")

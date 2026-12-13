@@ -24,7 +24,7 @@ func _init() -> void:
 		Autoplay.play(b, 40)
 		var result: Dictionary = b.mission_result()
 		if result.is_empty():
-			print("\n(battle seed %d stalled after 40 turns: the scripted player only walks north; not counted)" % b.seed_value)
+			print("\n(battle seed %d stalled after 40 turns: not counted)" % b.seed_value)
 			continue
 		print("\nMission %d (battle seed %d): %s in %d turns, aliens killed %s, recovered %s" % [
 			roster.missions_run + 1, b.seed_value, result["outcome"].to_upper(), result["turns"], result["aliens_killed"], result["recovered"]])

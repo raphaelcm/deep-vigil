@@ -239,7 +239,7 @@ func advance_days(n: int) -> void:
 
 func to_data() -> Dictionary:
 	return {"soldiers": soldiers.duplicate(true), "day": day, "missions_run": missions_run,
-		"rng_seed": rng.seed, "rng_state": rng.state}
+		"rng_seed": str(rng.seed), "rng_state": str(rng.state)}  # strings: JSON numbers are doubles and would lose bits
 
 
 static func from_data(d: Dictionary) -> RefCounted:
@@ -247,8 +247,8 @@ static func from_data(d: Dictionary) -> RefCounted:
 	r.soldiers = (d["soldiers"] as Array).duplicate(true)
 	r.day = d["day"]
 	r.missions_run = d["missions_run"]
-	r.rng.seed = d["rng_seed"]
-	r.rng.state = d["rng_state"]
+	r.rng.seed = str(d["rng_seed"]).to_int()
+	r.rng.state = str(d["rng_state"]).to_int()
 	return r
 
 
