@@ -155,7 +155,9 @@ Soldier records are plain JSON-safe Dictionaries; their field list is the docblo
 Polish items noticed in play. Batched, not single-threaded.
 
 - Action pips are still unclear to the creator (revisit after playtest feedback).
-- Overwatch hold-fire presentation: lines plus banner are a first pass; check in playtest whether players understand it.
+- Overwatch: the always-on orange "blocker" lines were cut 2026-12-13 (creator: confusing). The held-shot beams and banner, shown only when a soldier actually holds fire, stay.
+- Pacing: playback was too fast (creator, 2026-12-13). All beats now run through `PACE` in `view/main.gd`; slowed once. Re-check in play.
+- Evac variants (creator idea, not critical path): start zone doubles as evac; a distant evac zone to reach; an evac zone the squad must clear or create.
 - Tight squads block a lot of overwatch: is the 8-tile stray overshoot too punishing?
 - Synthesized sounds need a listening pass (levels, harshness).
 - Dread screen is plain black; needs art (W-Dread).
@@ -163,6 +165,12 @@ Polish items noticed in play. Batched, not single-threaded.
 ## 7. Decisions only the creator makes
 
 - Art direction (from W-Art). **Decided 2026-12-13: A, Floodlight** (see [ART_DIRECTION.md](ART_DIRECTION.md)).
+- **Decided 2026-12-13, first campaign scope:**
+  - Interception, interceptor building and base building stay out of the first campaign; they come back with the air war (M5).
+  - The campaign moves in weekly turns, not a real-time globe.
+  - Missions get an evac zone: survivors can be pulled out, so a lost mission need not be a wipe (SPEC §5.7). One evac type first (the start zone); variants are in the feel backlog.
+  - The Descent stays one shot, with a clear warning before launch, and the player chooses when to go.
+  - No outside playtesters yet: build much more first.
 - Tone and how far the horror goes, within SPEC §3.4.
 - Difficulty targets.
 - What gets cut when something is late or not fun.

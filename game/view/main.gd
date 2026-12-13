@@ -60,8 +60,22 @@ var hidden_layer: CanvasLayer  # "HIDDEN MOVEMENT" dread screen over the alien t
 var hidden_label: Label
 var hidden_since := -1.0  # time the dread screen went up, or -1 when it is down
 var alien_phase := false
-const HIDDEN_MIN_SEC := 0.8  # keep the dread screen up at least this long, so it never flickers
-const HIDDEN_STEP_SEC := 0.11  # pace of unseen footsteps
+## What the screen shows of each unit: id → {pos, hp, alive}. The battle resolves a whole command
+## (an alien turn included) before playback, so its state is already the END state; the view draws
+## from this copy instead, which only events advance, so nobody falls before the blow lands.
+var shown := {}
+## Playback tempo. Every beat below is multiplied by PACE: raise it to slow the whole game down.
+var PACE := 1.0
+const HIDDEN_MIN_SEC := 2.0  # keep the dread screen up at least this long, so it never flickers
+const HIDDEN_STEP_SEC := 0.3  # pace of unseen footsteps
+const STEP_SEC := 0.2  # one tile of a seen move
+const SHOT_AIM_SEC := 0.35  # the camera settles on the shooter before the shot
+const SHOT_SEC := 0.3  # the tracer
+const AFTER_SHOT_SEC := 0.45
+const HIT_SEC := 0.5  # the damage number hangs before anything else happens
+const DEATH_SEC := 1.2  # the fall, and a moment with it
+const CONTACT_SEC := 1.5
+const TURN_SEC := 1.2
 
 
 func focus_on(t: Vector2i, instant := false) -> void:
@@ -98,11 +112,10 @@ func _ready() -> void:
 	_build_camera()
 	_build_map()
 	_build_units()
+	_sync_shown()
 	_build_hud()
 	fx_root = Node3D.new()
 	add_child(fx_root)
-	blocker_root = Node3D.new()
-	add_child(blocker_root)
 	sfx = Sound.new()
 	add_child(sfx)
 	var ear := AudioListener3D.new()
@@ -416,14 +429,17 @@ func _refresh_units() -> void:
 	for u in battle.units:
 		var node: Node3D = unit_nodes[u.id]
 		var lbl: Label3D = unit_labels[u.id]
-		if not u.alive:
-			node.visible = battle.vigil_seen.has(u.pos)
+		if not shown.has(u.id):
+			shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive}
+		var sp: Vector2i = shown[u.id]["pos"]
+		if not shown[u.id]["alive"]:
+			node.visible = battle.vigil_seen.has(sp)
 			node.rotation_degrees = Vector3(0, 0, 90)
-			node.position = _tile_pos(u.pos) + Vector3(0, 0.15, 0)
+			node.position = _tile_pos(sp) + Vector3(0, 0.15, 0)
 			lbl.visible = false
 			continue
-		node.visible = battle.visible_to_vigil(u)
-		node.position = _tile_pos(u.pos)
+		node.visible = u.side == Unit.Side.VIGIL or battle.vigil_visible.has(sp)
+		node.position = _tile_pos(sp)
 		var pips := ""
 		if u.side == Unit.Side.VIGIL:
 			pips = " " + "●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips)
@@ -432,7 +448,7 @@ func _refresh_units() -> void:
 			var seen_n: int = battle.enemies_in_sight(u).size()
 			if seen_n > 0:
 				pips += "  ◉%d" % seen_n
-		lbl.text = "%s %d/%d%s" % [u.name.get_slice(" ", 0) if u.side == Unit.Side.VIGIL else u.role, u.hp, u.max_hp, pips]
+		lbl.text = "%s %d/%d%s" % [u.name.get_slice(" ", 0) if u.side == Unit.Side.VIGIL else u.role, shown[u.id]["hp"], u.max_hp, pips]
 		lbl.modulate = C_PHOSPHOR if u.side == Unit.Side.VIGIL else (C_WHISPER if u.kind == "whisperer" else C_RATTLER)
 	_refresh_marks()
 	select_ring.visible = selected != null and selected.alive
@@ -479,94 +495,11 @@ func _refresh_marks() -> void:
 		ring.scale = Vector3.ONE * (1.35 if a == aim_target and preview == null else 1.0)
 
 
-var _block_cache_key := ""
-var _block_cache := {}
-var _block_drawn_key := ""
-var blocker_root: Node3D
-
-
-## Squadmates that would make this soldier's overwatch hold fire, as friend id -> the share of the
-## tiles this soldier can see where that friend would be in the line of fire.
-func _overwatch_blockers(u) -> Dictionary:
-	var key := "%d|%s|%d|%s" % [u.id, u.pos, battle.map.revision, str(battle.living(Unit.Side.VIGIL).map(func(v): return v.pos))]
-	if key == _block_cache_key:
-		return _block_cache
-	var counts := {}
-	var total := 0
-	for t in battle.visible_from(u):
-		if t == u.pos or not battle.map.walkable(t):
-			continue
-		total += 1
-		for f in battle.friendlies_in_fire_line(u, t):
-			counts[f.id] = counts.get(f.id, 0) + 1
-	var out := {}
-	for id in counts:
-		out[id] = float(counts[id]) / maxf(1.0, float(total))
-	_block_cache_key = key
-	_block_cache = out
-	return out
-
-
-## Significant blockers only: below this share of the view, the line would just be noise.
-const BLOCK_SHOW := 0.1
-
-
-## Faint line from the selected soldier to each squadmate who blocks a real part of their overwatch.
-func _refresh_blockers() -> void:
-	var show: bool = selected != null and selected.alive and not busy and battle.side == Unit.Side.VIGIL and battle.winner == -1
-	var key := "none"
-	var blockers := {}
-	if show:
-		blockers = _overwatch_blockers(selected)
-		key = _block_cache_key + str(blockers.keys())
-	if key == _block_drawn_key:
-		return
-	_block_drawn_key = key
-	for c in blocker_root.get_children():
-		c.queue_free()
-	if not show:
-		return
-	for id in blockers:
-		if blockers[id] < BLOCK_SHOW:
-			continue
-		var f = battle.units[id]
-		_beam(blocker_root, _tile_pos(selected.pos) + Vector3(0, 0.9, 0), _tile_pos(f.pos) + Vector3(0, 0.9, 0), Color(1.0, 0.62, 0.2, 0.5), 0.06)
-
-
-func _beam(parent: Node3D, a: Vector3, b: Vector3, col: Color, width: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	var length := a.distance_to(b)
-	box.size = Vector3(width, width, length)
-	box.material = _mat(col, true, col.a < 1.0)
-	mi.mesh = box
-	parent.add_child(mi)
-	mi.position = (a + b) / 2.0
-	if length > 0.01:
-		mi.look_at(b, Vector3.UP)
-	return mi
-
-
-func _label3d(parent: Node3D, t: Vector2i, text: String, col: Color, height := 1.7, size := 48) -> Label3D:
-	var l := Label3D.new()
-	l.text = text
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.font_size = size
-	l.pixel_size = 0.006
-	l.outline_size = 10
-	l.modulate = col
-	l.position = _tile_pos(t) + Vector3(0, height, 0)
-	parent.add_child(l)
-	return l
-
-
 func _refresh_overlay() -> void:
 	var m: TacMap = battle.map
 	for i in range(m.width * m.height):
 		overlay_mm.set_instance_color(i, Color(0, 0, 0, 0))
 	search = {}
-	_refresh_blockers()
 	if selected == null or not selected.alive or busy or battle.side != Unit.Side.VIGIL or battle.winner != -1:
 		return
 	if grenade_mode:
@@ -607,14 +540,6 @@ func _refresh_hud() -> void:
 		lines.append("HP %d/%d   Aim %d   Reactions %d   Grenades %d" % [u.hp, u.max_hp, u.aim, u.reactions, u.grenades])
 		lines.append("ACTION PIPS  %s  %d of %d left%s" % ["●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips), u.pips, Unit.MAX_PIPS,
 			("   OVERWATCH x%d" % u.overwatch) if u.overwatch > 0 else ""])
-		if battle.side == Unit.Side.VIGIL:
-			var bl := _overwatch_blockers(u)
-			var parts: Array = []
-			for id in bl:
-				if bl[id] >= BLOCK_SHOW:
-					parts.append("%s %d%%" % [_name_of(id), roundi(bl[id] * 100.0)])
-			if not parts.is_empty():
-				lines.append("Overwatch blocked by (orange lines): %s of what %s can see" % [", ".join(parts), _name_of(u.id)])
 		if u.move_credit >= 0.5:
 			lines.append("  + %.1f tiles of movement already paid for (green tiles; lost on overwatch or end of turn)" % u.move_credit)
 		lines.append("  Spend in any mix:  move %.1f tiles per pip  ·  snap shot 1  ·  aimed shot 2  ·  grenade 1" % u.mobility)
@@ -902,6 +827,11 @@ func _end_turn() -> void:
 	_do(battle.end_turn())
 
 
+func _sync_shown() -> void:
+	for u in battle.units:
+		shown[u.id] = {"pos": u.pos, "hp": u.hp, "alive": u.alive}
+
+
 func _do(events: Array) -> void:
 	if events.is_empty():
 		_refresh_all()
@@ -909,6 +839,7 @@ func _do(events: Array) -> void:
 	busy = true
 	_refresh_overlay()
 	await _play(events)
+	_sync_shown()
 	busy = false
 	if selected != null and (not selected.alive or selected.pips == 0):
 		_select_next()
@@ -924,7 +855,7 @@ func _name_of(id: int) -> String:
 
 func _shown(id: int) -> bool:
 	var u = battle.units[id]
-	return u.side == Unit.Side.VIGIL or battle.vigil_visible.has(u.pos)
+	return u.side == Unit.Side.VIGIL or battle.vigil_visible.has(shown[id]["pos"] if shown.has(id) else u.pos)
 
 
 ## Whether the player gets to watch this event. Hidden events play under the dread screen;
@@ -949,6 +880,10 @@ func _event_seen(e: Dictionary):
 	return null
 
 
+func _beat(sec: float) -> void:
+	await get_tree().create_timer(sec * PACE).timeout
+
+
 func _show_hidden() -> void:
 	if hidden_since >= 0.0:
 		return
@@ -960,9 +895,9 @@ func _show_hidden() -> void:
 func _hide_hidden() -> void:
 	if hidden_since < 0.0:
 		return
-	var shown_for: float = Time.get_ticks_msec() / 1000.0 - hidden_since
+	var shown_for: float = (Time.get_ticks_msec() / 1000.0 - hidden_since) / PACE
 	if shown_for < HIDDEN_MIN_SEC:
-		await get_tree().create_timer(HIDDEN_MIN_SEC - shown_for).timeout
+		await _beat(HIDDEN_MIN_SEC - shown_for)
 	hidden_since = -1.0
 	hidden_layer.visible = false
 	sfx.drone(false)
@@ -1040,15 +975,17 @@ func _play(events: Array) -> void:
 					for t in e["path"]:
 						node.visible = u.side == Unit.Side.VIGIL or battle.vigil_visible.has(t)
 						sfx.play(step, _tile_pos(t))
+						shown[u.id]["pos"] = t
 						var tw := create_tween()
-						tw.tween_property(node, "position", _tile_pos(t), 0.09)
+						tw.tween_property(node, "position", _tile_pos(t), STEP_SEC * PACE)
 						await tw.finished
 				else:
 					# Unseen: the board stays dark, but the footsteps are still heard, from where they are.
 					for t in e["path"]:
 						sfx.play(step, _tile_pos(t))
-						await get_tree().create_timer(HIDDEN_STEP_SEC).timeout
+						await _beat(HIDDEN_STEP_SEC)
 					node.position = _tile_pos(e["path"][-1])
+					shown[u.id]["pos"] = e["path"][-1]
 				if u.side == Unit.Side.VIGIL:
 					_refresh_fog()
 			"spotted":
@@ -1070,8 +1007,12 @@ func _play(events: Array) -> void:
 			"reaction":
 				_log("REACTION FIRE: %s!" % _name_of(e["unit"]))
 			"shot":
-				_shot_sound(e)
 				var seen := _shown(e["unit"]) or _shown(e["target"])
+				if seen and battle.units[e["unit"]].side == Unit.Side.ALIEN:
+					focus_on(Vector2i((e["from"] + e["to"]) / 2))
+				if seen:
+					await _beat(SHOT_AIM_SEC)
+				_shot_sound(e)
 				if seen:
 					var label: String = e["mode"].to_upper()
 					_log("%s → %s: %s %d%%, rolled %d: %s" % [_name_of(e["unit"]), _name_of(e["target"]), label, e["chance"], e["roll"], e["result"].to_upper()])
@@ -1080,23 +1021,33 @@ func _play(events: Array) -> void:
 					_log("Something fires on %s from the dark!" % _name_of(e["target"]))
 					await _tracer(e)
 				else:
-					await get_tree().create_timer(0.35).timeout
+					await _beat(SHOT_SEC)
+				await _beat(AFTER_SHOT_SEC)
 			"stray_hit":
 				_log("Stray round hits %s!" % _name_of(e["unit"]))
 			"damage":
 				var hurt = battle.units[e["unit"]]
-				if _shown(e["unit"]):
-					_float_text(hurt.pos, "-%d" % e["amount"], C_WARN)
-				if hurt.hp > 0:
+				shown[hurt.id]["hp"] = maxi(0, e["hp"])
+				if e["hp"] > 0:
 					_voice(hurt, true)
 				_refresh_units()
+				if _shown(e["unit"]):
+					_float_text(shown[hurt.id]["pos"], "-%d" % e["amount"], C_WARN)
+					await _beat(HIT_SEC)
 			"death":
 				var dead = battle.units[e["unit"]]
+				shown[dead.id]["alive"] = false
 				if dead.side == Unit.Side.ALIEN:
 					sfx.play("alien_death", _tile_pos(dead.pos) + Vector3(0, 1, 0), 0.0, 0.1)
 				else:
 					sfx.play_ui("signal_lost")
 				_log("%s is down." % _name_of(e["unit"]) if dead.side == Unit.Side.ALIEN else "%s has gone on the long watch." % _name_of(e["unit"]))
+				if _shown(e["unit"]):
+					unit_labels[dead.id].visible = false
+					var fall := create_tween().set_parallel()
+					fall.tween_property(unit_nodes[dead.id], "rotation_degrees", Vector3(0, 0, 90), 0.5 * PACE).set_ease(Tween.EASE_IN)
+					fall.tween_property(unit_nodes[dead.id], "position", _tile_pos(shown[dead.id]["pos"]) + Vector3(0, 0.15, 0), 0.5 * PACE).set_ease(Tween.EASE_IN)
+					await _beat(DEATH_SEC)
 				_refresh_units()
 			"wall_hit":
 				var key := _wall_key(e["tile"], e["side"])
@@ -1123,12 +1074,15 @@ func _play(events: Array) -> void:
 			"turn":
 				_log("— %s TURN %d —" % ["VIGIL" if e["side"] == Unit.Side.VIGIL else "ALIEN", e["turn"]])
 				alien_phase = e["side"] == Unit.Side.ALIEN
-				if alien_phase:
-					_show_hidden()
-				else:
+				if not alien_phase:
 					await _hide_hidden()
+				# The dread screen comes up with the first thing the squad can't see, not before:
+				# a turn where every alien is in view never shows it.
 				_refresh_hud()
-				await get_tree().create_timer(0.25).timeout
+				_banner("ALIEN ACTIVITY" if alien_phase else "VIGIL — TURN %d" % e["turn"])
+				await _beat(TURN_SEC)
+				hud_banner.text = ""
+				hud_banner.visible = false
 			"game_over":
 				await _hide_hidden()
 				alien_phase = false
@@ -1145,25 +1099,39 @@ func _banner(text: String) -> void:
 	hud_banner.position.x = (get_viewport().get_visible_rect().size.x - hud_banner.get_combined_minimum_size().x) / 2.0
 
 
-## Overwatch held fire: show the shot it would have taken and who was in the way.
+## Overwatch held fire: the shot it would have taken (amber) and who was in the way (red).
 func _hold_fire(e: Dictionary) -> void:
 	var w = battle.units[e["unit"]]
 	var names: Array = e["friendlies"].map(func(id): return _name_of(id))
 	_log("%s holds fire — %s in the line." % [_name_of(e["unit"]), ", ".join(names)])
 	var at: Vector2i = e["at"]
+	var wp: Vector2i = shown[w.id]["pos"]
 	var fx := Node3D.new()
 	fx_root.add_child(fx)
-	var from := _tile_pos(w.pos) + Vector3(0, 0.9, 0)
+	var from := _tile_pos(wp) + Vector3(0, 0.9, 0)
 	_beam(fx, from, _tile_pos(at) + Vector3(0, 0.9, 0), C_PREVIEW, 0.12)
 	for id in e["friendlies"]:
-		var f = battle.units[id]
-		_beam(fx, from + Vector3(0, 0.25, 0), _tile_pos(f.pos) + Vector3(0, 1.15, 0), C_TARGET, 0.12)
+		_beam(fx, from + Vector3(0, 0.25, 0), _tile_pos(shown[id]["pos"]) + Vector3(0, 1.15, 0), C_TARGET, 0.12)
 	_banner("%s HOLDS FIRE — %s in the line" % [_name_of(w.id).to_upper(), ", ".join(names)])
-	focus_on(Vector2i((w.pos + at) / 2))
-	await get_tree().create_timer(1.8).timeout
+	focus_on(Vector2i((wp + at) / 2))
+	await _beat(1.8)
 	hud_banner.text = ""
 	hud_banner.visible = false
 	fx.queue_free()
+
+
+func _beam(parent: Node3D, a: Vector3, b: Vector3, col: Color, width: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	var length := a.distance_to(b)
+	box.size = Vector3(width, width, length)
+	box.material = _mat(col, true, col.a < 1.0)
+	mi.mesh = box
+	parent.add_child(mi)
+	mi.position = (a + b) / 2.0
+	if length > 0.01:
+		mi.look_at(b, Vector3.UP)
+	return mi
 
 
 ## Contact alert: banner, "!" over the spotter, camera glides to the contact, short beat.
@@ -1173,7 +1141,7 @@ func _contact(spotter: Vector2i, enemy: Vector2i) -> void:
 	_float_text(spotter, "!", C_TARGET)
 	_banner("CONTACT")
 	focus_on(enemy)
-	await get_tree().create_timer(0.9).timeout
+	await _beat(CONTACT_SEC)
 	hud_banner.text = ""
 	hud_banner.visible = false
 
@@ -1195,7 +1163,7 @@ func _tracer(e: Dictionary) -> void:
 	mi.position = (a + b) / 2.0
 	if length > 0.01:
 		mi.look_at(b, Vector3.UP)
-	await get_tree().create_timer(0.18).timeout
+	await _beat(SHOT_SEC)
 	mi.queue_free()
 
 
@@ -1210,8 +1178,9 @@ func _explosion(t: Vector2i, r: float) -> void:
 	mi.position = _tile_pos(t) + Vector3(0, 0.4, 0)
 	fx_root.add_child(mi)
 	var tw := create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * (r * 2.0 + 1.0), 0.25)
+	tw.tween_property(mi, "scale", Vector3.ONE * (r * 2.0 + 1.0), 0.45 * PACE)
 	await tw.finished
+	await _beat(0.4)
 	mi.queue_free()
 
 
@@ -1254,7 +1223,9 @@ func _maybe_screenshot() -> void:
 	if demo_hidden:
 		# End the turn and capture the dread screen while unseen aliens move.
 		_do(battle.end_turn())
-		await get_tree().create_timer(0.7).timeout
+		while busy and hidden_since < 0.0:
+			await get_tree().process_frame
+		await get_tree().create_timer(0.5).timeout
 		get_viewport().get_texture().get_image().save_png(path)
 		print("screenshot saved: ", path, " hidden screen up: ", hidden_since >= 0.0)
 		while busy:
@@ -1278,7 +1249,7 @@ func _maybe_screenshot() -> void:
 		_refresh_all()
 		await get_tree().create_timer(0.8).timeout
 		get_viewport().get_texture().get_image().save_png(path)
-		print("screenshot saved: ", path, " blockers: ", _overwatch_blockers(squad[1]))
+		print("screenshot saved: ", path)
 		# Replay what a held shot looks like: an alien just past the front soldier.
 		var past: Vector2i = front.pos + (front.pos - squad[1].pos).sign() * 3
 		_hold_fire({"unit": squad[1].id, "at": past, "friendlies": [front.id]})
