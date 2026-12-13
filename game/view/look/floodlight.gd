@@ -53,7 +53,6 @@ const C_SUIT := Color(1.0, 0.85, 0.6)
 const C_SQUAD := Color(0.4, 1.0, 0.4)
 const C_WHISPER := Color(0.25, 0.9, 1.0)
 const C_RATTLER := Color(0.65, 0.28, 1.0)
-const C_EVAC := Color(0.3, 1.0, 0.45)
 
 ## The view's wall nodes by key ("x,y,n|w"), so a lamp goes out when its wall is destroyed.
 ## The view hands its own dictionary over; this module only reads it.
@@ -68,7 +67,6 @@ var _lamps: Array = []       # [{light, fixture, tiles, wall}]
 var _bodies := {}            # unit id -> {lights: Array, glows: Array}
 var _fog_img: Image
 var _fog_tex: ImageTexture
-var _markers := {}           # marker kind -> Node3D
 
 
 func _ready() -> void:
@@ -444,33 +442,6 @@ func _box(size: Vector3) -> BoxMesh:
 	var b := BoxMesh.new()
 	b.size = size
 	return b
-
-
-# ---------------------------------------------------------------- tile markers (hook)
-
-## Mark tiles of one kind, e.g. mark_tiles("evac", tiles). Replaces that kind's previous marks;
-## an empty list clears them. Marks ignore the fog: they are objective information.
-## "evac" draws green floor plates under a green beacon light. Other kinds use the same shapes in
-## white until they get their own look.
-func mark_tiles(kind: String, tiles: Array) -> void:
-	if _markers.has(kind):
-		_markers[kind].queue_free()
-		_markers.erase(kind)
-	if tiles.is_empty():
-		return
-	var root := Node3D.new()
-	root.name = "Marks_" + kind
-	add_child(root)
-	_markers[kind] = root
-	var c := C_EVAC if kind == "evac" else Color.WHITE
-	var plate := _std(c * 0.3, 0.6, 0.0, c, 1.2)
-	var centre := Vector3.ZERO
-	for t in tiles:
-		var p := Vector3(t.x + 0.5, 0.006, t.y + 0.5)
-		_body_part(root, _box(Vector3(0.8, 0.01, 0.8)), p, plate)
-		centre += p
-	centre /= tiles.size()
-	_light(root, c, 1.2, 3.5, centre + Vector3(0, 1.2, 0))
 
 
 func _hash01(t: Vector2i) -> float:

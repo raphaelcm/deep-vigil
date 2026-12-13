@@ -1,5 +1,5 @@
 extends RefCounted
-## Tests for view/look/floodlight.gd's contract: fog states, destroyed cover, dead units, tile marks.
+## Tests for view/look/floodlight.gd's contract: fog states, destroyed cover, dead units.
 ## Runs headless, off the scene tree: it checks state, not pixels.
 
 const Look = preload("res://view/look/floodlight.gd")
@@ -68,12 +68,6 @@ func run(t) -> void:
 	t.check(not light.visible, "look: a dead alien's glow is out")
 	body.free()
 
-	# Tile marks (evac hook).
-	look.mark_tiles("evac", [Vector2i(1, 1), Vector2i(2, 1)])
-	t.check(look._markers.has("evac") and look._markers["evac"].get_child_count() == 3,
-		"look: evac marks are two plates and a beacon")
-	look.mark_tiles("evac", [])
-	t.check(not look._markers.has("evac"), "look: an empty list clears the marks")
 	look.free()
 
 
