@@ -63,12 +63,38 @@ game/tools/export.sh
 
 It runs the tests, stamps the build with the version from `project.godot` and the current git commit (`game/build_info.json`, not committed), and writes:
 
-- `game/export/DeepVigil-macOS.zip`: a universal (Apple Silicon and Intel) app, ad-hoc signed
+- `game/export/DeepVigil-macOS.zip`: a universal (Apple Silicon and Intel) app, signed with your Developer ID and, once the notary profile exists, notarized and stapled (see below)
 - `game/export/DeepVigil-Windows.zip`: `DeepVigil.exe`, a single file with the game data embedded
 
 Commit before exporting, so the stamp names a real commit and replays can be matched to their rules. Bump `config/version` in `game/project.godot` when you send testers a new build.
 
 To check a build before uploading it, unzip it and run it once: the first line it logs is `playtest: logging to …`.
+
+### Signing and notarizing the macOS build
+
+`export.sh` hands the macOS zip to `game/tools/sign_macos.sh`, which re-signs the app with your Developer ID (hardened runtime, secure timestamp, no entitlements: GDScript needs no JIT and the game loads no plug-in libraries), submits it to Apple's notary service, staples the ticket, and prints Gatekeeper's verdict. A notarized build opens with no warning for testers.
+
+One-time setup on the machine that builds:
+
+- The **Developer ID Application** certificate in your login keychain (already there).
+- A notarytool keychain profile named `deepvigil`. It keeps your Apple credentials in the keychain; nothing goes in the repo or the build log:
+
+  ```bash
+  xcrun notarytool store-credentials deepvigil
+  ```
+
+  It asks for your Apple ID, team ID (`UFVW6X98AB`) and an app-specific password from <https://account.apple.com> → Sign-In and Security → App-Specific Passwords.
+
+What the end of the export log tells you:
+
+| Last lines | Meaning |
+|---|---|
+| `source=Notarized Developer ID` … `signed, notarized and stapled` | Ready to upload. Testers see no warning |
+| `!! NOT NOTARIZED: notarytool keychain profile "deepvigil" is missing…` and `source=Unnotarized Developer ID` | Signed only; create the profile above and export again. Testers would need the fallback steps in section 6 |
+| `!! NOT NOTARIZED: Apple returned "Invalid"` | Apple rejected it; the line gives the `notarytool log` command that says why |
+| `!! NOT SIGNED: identity … is not in the keychain` | Built on a machine without the certificate: ad-hoc signed, as before |
+
+Options: `DEEPVIGIL_SIGN_IDENTITY` picks another signing identity; `DEEPVIGIL_NOTARY_PROFILE=` (empty) signs without notarizing, for an offline build. Notarization uploads the build to Apple and usually takes a few minutes. To sign an existing zip again on its own: `game/tools/sign_macos.sh game/export/DeepVigil-macOS.zip`.
 
 ## 4. Setting up the private itch.io page (one time, you do this)
 
@@ -111,7 +137,7 @@ Channel names with `mac` and `windows` in them are tagged with the right platfor
 > **Deep Vigil — playtest build.** Thanks for playing. This is a gray-box prototype: the art is placeholder; the question is whether it's fun.
 >
 > **Install.** Download the build for your computer and unzip it.
-> - **macOS:** the game isn't signed by Apple, so macOS will refuse to open it the first time. Open it once, click *Done*, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to "Deep Vigil (tactical prototype)". (Using the itch.io app instead of the browser usually avoids this.)
+> - **macOS:** open "Deep Vigil (tactical prototype)". If macOS says it can't verify the app anyway, open it once, click *Done*, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
 > - **Windows:** if "Windows protected your PC" appears, click **More info → Run anyway**.
 >
 > **Play** one mission. Controls are listed along the bottom of the screen. Clear the area of hostiles, or lose the squad trying.
@@ -120,7 +146,7 @@ Channel names with `mac` and `windows` in them are tagged with the right platfor
 
 ## 7. What the kit does not do
 
-- It never uploads anything. Testers send the zip themselves.
+- The game never uploads anything. Testers send the zip themselves. (The only upload in the build process is the macOS build going to Apple's notary service.)
 - No crash *handler* runs inside the game: Godot gives scripts no reliable hook when the engine itself crashes. Instead, the log is always on disk, the next session's report carries the unfinished log, and Godot's own log holds any backtrace.
 - The replay tool is headless: it rebuilds the battle state and prints it. Watching a replay in the game window is not built (see the open questions in the hand-off).
 
@@ -134,7 +160,8 @@ Channel names with `mac` and `windows` in them are tagged with the right platfor
 | `game/view/feedback_panel.gd` | The tester's answers | A report zip via `Playtest.make_report()` | Battle state, the network |
 | `game/view/report.gd` | Log, summary, Godot's logs, an unclosed earlier log | One zip in `user://playtest/reports/` | The logs themselves, the network |
 | `game/tools/replay.gd` | A log or report zip | Standard output | Any file |
-| `game/tools/export.sh` | Sources, git HEAD, Godot and its templates | `game/build_info.json`, `game/export/` | Git state, anything online |
+| `game/tools/export.sh` | Sources, git HEAD, Godot and its templates | `game/build_info.json` (removed after export), `game/export/` | Git state, itch.io |
+| `game/tools/sign_macos.sh` | The macOS zip, the keychain identity and notary profile | The same zip, signed, notarized and stapled; Gatekeeper's verdict | The Godot export, the Windows build, credentials (never read or printed) |
 | `game/view/autoplay.gd` | The running battle | Commands through the view's own path (`--autoplay` only) | Battle state directly |
 | `game/export_presets.cfg` | — | Export settings for macOS and Windows | — |
 
