@@ -61,7 +61,7 @@ Three to four agents run at once, each on its own module with tests. More than t
 
 1. Every session starts with `git fetch origin && git rebase origin/main`, and rebases again before pushing.
 2. Each workstream owns the files listed for it. Touching another workstream's files needs a reason stated in the hand-off.
-3. `game/tests/run_tests.gd` must pass before any push. New sim code comes with headless tests.
+3. `game/tests/run_tests.sh` (the headless runner, `game/tests/run_tests.gd`) must pass before any push. New sim code comes with headless tests; a new test file is a suite listed in `SUITES` in `run_tests.gd`.
 4. Push small, working increments to `main`. No long-lived branches.
 5. The hand-off is: what to try (one command or a build), a screenshot or clip if visual, what was decided and why, and open questions for the creator.
 6. If the brief's framing is wrong, stop and report: what you didn't build, why, two or three alternative framings, and a recommendation. That is a successful outcome.

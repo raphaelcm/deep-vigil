@@ -1,6 +1,6 @@
 extends RefCounted
 ## Headless tests for the strategy layer (game/sim/campaign.gd).
-## Called from run_tests.gd: CampaignTests.new().run(self). Uses hand-built MissionResult fakes.
+## A suite listed in run_tests.gd. Uses hand-built MissionResult fakes.
 
 const Campaign = preload("res://sim/campaign.gd")
 const Data = preload("res://sim/campaign_data.gd")

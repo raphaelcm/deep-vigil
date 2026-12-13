@@ -1,5 +1,5 @@
 extends RefCounted
-## Roster, squad input and MissionResult tests (W-Soldiers). Called from run_tests.gd.
+## Roster, squad input and MissionResult tests (W-Soldiers). A suite listed in run_tests.gd.
 
 const Unit = preload("res://sim/unit.gd")
 const Battle = preload("res://sim/battle.gd")
