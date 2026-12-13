@@ -448,7 +448,7 @@ func _refresh_units() -> void:
 			var seen_n: int = battle.enemies_in_sight(u).size()
 			if seen_n > 0:
 				pips += "  ◉%d" % seen_n
-		lbl.text = "%s %d/%d%s" % [u.name.get_slice(" ", 0) if u.side == Unit.Side.VIGIL else u.role, shown[u.id]["hp"], u.max_hp, pips]
+		lbl.text = "%s %d/%d%s" % [_short(u) if u.side == Unit.Side.VIGIL else u.role, shown[u.id]["hp"], u.max_hp, pips]
 		lbl.modulate = C_PHOSPHOR if u.side == Unit.Side.VIGIL else (C_WHISPER if u.kind == "whisperer" else C_RATTLER)
 	_refresh_marks()
 	select_ring.visible = selected != null and selected.alive
@@ -594,10 +594,10 @@ func _hover_text() -> String:
 			var risk: Array = battle.friendlies_in_fire_line(selected, occupant.pos)
 			if not risk.is_empty():
 				lines.append("")
-				lines.append("⚠ IN THE LINE OF FIRE: " + ", ".join(risk.map(func(f): return f.name.get_slice(" ", 0))))
+				lines.append("⚠ IN THE LINE OF FIRE: " + ", ".join(risk.map(func(f): return _short(f))))
 				lines.append("   A miss can hit them (%d%% per soldier it passes)." % int(Battle.STRAY_HIT_UNIT * 100))
 		else:
-			lines.append("No line of sight from %s." % selected.name.get_slice(" ", 0))
+			lines.append("No line of sight from %s." % _short(selected))
 		return "\n".join(lines)
 	if grenade_mode and selected != null:
 		var d := Los.dist(selected.pos, hover)
@@ -848,9 +848,15 @@ func _do(events: Array) -> void:
 
 # ---------------------------------------------------------------- event playback
 
+## What a soldier is called in battle: the callsign (Surname "Callsign"), or the surname until one is earned.
+func _short(u) -> String:
+	var parts: PackedStringArray = u.name.split("\"")
+	return parts[1] if parts.size() >= 3 and parts[1] != "" else u.name.get_slice(" ", 0)
+
+
 func _name_of(id: int) -> String:
 	var u = battle.units[id]
-	return u.name.get_slice(" ", 0) if u.side == Unit.Side.VIGIL else u.role
+	return _short(u) if u.side == Unit.Side.VIGIL else u.role
 
 
 func _shown(id: int) -> bool:
