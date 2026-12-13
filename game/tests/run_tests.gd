@@ -10,6 +10,7 @@ const CoverCalc = preload("res://sim/cover.gd")
 const MapGen = preload("res://sim/map_gen.gd")
 const Battle = preload("res://sim/battle.gd")
 const AI = preload("res://sim/ai.gd")
+const Replay = preload("res://sim/replay.gd")
 
 var failures := 0
 var passes := 0
@@ -32,6 +33,7 @@ func _init() -> void:
 	test_mapgen_connected()
 	test_determinism()
 	test_full_games()
+	test_replay_round_trip()
 	print("\n%d passed, %d failed (%d ms)" % [passes, failures, Time.get_ticks_msec() - t0])
 	quit(1 if failures > 0 else 0)
 
@@ -329,3 +331,66 @@ func test_full_games() -> void:
 	print("full games: %d/5 finished, slowest alien turn %d ms, total %d ms" % [finished, slowest, Time.get_ticks_msec() - t0])
 	check(finished >= 3, "most simulated games reach a result")
 	check(slowest < 3000, "alien turns stay under the 3 s budget")
+
+
+## Plays a scripted battle, writes its log the way the playtest recorder does, then replays it.
+func _scripted_battle(seed: int, turns: int):
+	var b = Battle.new(seed)
+	b.ai_driver = AI.new()
+	for turn in range(turns):
+		if b.winner != -1:
+			break
+		for u in b.living(Unit.Side.VIGIL):
+			var targets: Array = b.living(Unit.Side.ALIEN).filter(func(a): return b.vigil_visible.has(a.pos) and b.can_see(u, a.pos))
+			if not targets.is_empty():
+				b.shoot(u, targets[0], "snap")
+			var search: Dictionary = b.reachable_for(u, 1)
+			var best = u.pos
+			for t in search["cost"]:
+				if t.y < best.y:
+					best = t
+			b.move(u, best)
+			if u.alive and u.grenades > 0 and turn == 2:
+				b.grenade(u, u.pos + Vector2i(0, -4))
+			if u.alive and u.pips > 0 and turn % 2 == 1:
+				b.set_overwatch(u)
+		b.end_turn()
+	return b
+
+
+func _log_text(b, end := true) -> String:
+	var lines: Array = [JSON.stringify({"type": "header", "format": Replay.FORMAT, "seed": b.seed_value})]
+	for i in range(b.command_log.size()):
+		lines.append(Replay.cmd_line(i, b.command_log[i]))
+	if end:
+		lines.append(JSON.stringify({"type": "end", "reason": "game_over", "digest": Replay.digest(b)}))
+	return "\n".join(lines)
+
+
+func test_replay_round_trip() -> void:
+	var all_ok := true
+	var total := 0
+	for seed in [3, 11, 42]:
+		var b = _scripted_battle(seed, 30)
+		total += b.command_log.size()
+		var r: Dictionary = Replay.verify(Replay.parse(_log_text(b)))
+		if not r["ok"]:
+			print("  seed %d: %s" % [seed, r["error"]])
+			all_ok = false
+	check(all_ok and total > 50, "replaying a recorded log reaches the identical final state (%d commands)" % total)
+
+	var b2 = _scripted_battle(5, 6)
+	var log2 := Replay.parse(_log_text(b2))
+	var mid: Dictionary = Replay.play(log2, 10)
+	check(mid["applied"] == 10 and mid["error"] == "", "a replay can stop at a recorded moment")
+	check(Replay.verify(Replay.parse(_log_text(b2, false)))["ok"], "a log with no end record (crash) still replays")
+
+	# Tamper with the first Vigil move: the replay must report where it stopped matching.
+	for i in range(log2["commands"].size()):
+		var c: Array = log2["commands"][i]
+		if c[0] == "move" and b2.units[c[1]].side == Unit.Side.VIGIL:
+			log2["commands"][i] = ["move", c[1], b2.units[c[1]].pos]
+			break
+	check(not Replay.verify(log2)["ok"], "a tampered log is reported as diverging")
+	var v2i = Replay.decode(JSON.parse_string(JSON.stringify(Replay.encode(["move", 2, Vector2i(3, -4)]))))
+	check(v2i == ["move", 2, Vector2i(3, -4)], "commands survive the JSON encoding")
