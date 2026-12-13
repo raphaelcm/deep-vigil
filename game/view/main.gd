@@ -11,6 +11,7 @@ const Los = preload("res://sim/los.gd")
 const Pathing = preload("res://sim/pathing.gd")
 const CoverCalc = preload("res://sim/cover.gd")
 const Sound = preload("res://view/sound.gd")
+const EndScreen = preload("res://view/end_screen.gd")
 
 const C_FLOOR := Color(0.30, 0.31, 0.27)
 const C_FLOOR_ALT := Color(0.33, 0.34, 0.29)
@@ -87,7 +88,7 @@ var hud_banner: Label
 
 
 func _ready() -> void:
-	var seed := 7
+	var seed: int = Playtest.next_seed if Playtest.next_seed != -1 else Playtest.FIRST_SEED
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
 			seed = int(arg.substr(7))
@@ -1132,6 +1133,8 @@ func _play(events: Array) -> void:
 				await _hide_hidden()
 				alien_phase = false
 				_log("AREA SECURE." if e["winner"] == Unit.Side.VIGIL else "The squad is gone. Until the dark ends.")
+				_refresh_hud()
+				add_child(EndScreen.new())  # playtest kit: mission summary, play again, feedback
 		_refresh_hud()
 
 
