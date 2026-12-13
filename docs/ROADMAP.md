@@ -145,7 +145,7 @@ Soldier records are plain JSON-safe Dictionaries; their field list is the docblo
 
 - **W-Campaign UI:** the one strategy screen and the roster screen over W-Strategy and W-Soldiers (M3).
 - **W-Balance:** an AI-vs-AI harness running thousands of missions and campaigns, reporting balance numbers on every push (M3 onward).
-- **W-Dread:** panic, mind effects, infestation, motion tracker, darkness and the dread-screen art (M4).
+- **W-Dread:** panic, mind effects, infestation, motion tracker, darkness and the dread-screen art (M4). The tracker follows the decision in [ART_DIRECTION.md](ART_DIRECTION.md): simple, single-colour, sweep and blips, original design.
 - **W-Content:** more aliens, weapons, maps and research, as data where possible.
 - **W-Story:** the opening, a few turning points and the endings (SPEC §3). Agents draft; the creator curates.
 - **W-Feel:** works through the feel backlog in batches.
@@ -162,7 +162,7 @@ Polish items noticed in play. Batched, not single-threaded.
 
 ## 7. Decisions only the creator makes
 
-- Art direction (from W-Art).
+- Art direction (from W-Art). **Decided 2026-12-13: A, Floodlight** (see [ART_DIRECTION.md](ART_DIRECTION.md)).
 - Tone and how far the horror goes, within SPEC §3.4.
 - Difficulty targets.
 - What gets cut when something is late or not fun.

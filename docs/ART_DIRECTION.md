@@ -1,10 +1,26 @@
 # Deep Vigil — Art Direction Options
 
-**Version:** 0.1 · **Status:** For the creator's decision · **Workstream:** W-Art ([ROADMAP §5](ROADMAP.md#5-workstreams)) · **Sources:** [SPEC §9–10](SPEC.md#9-aesthetic-direction), [IDENTITY §8](IDENTITY.md), [ALIENS §1](ALIENS.md)
+**Version:** 0.2 · **Status:** Decided: A (Floodlight), 2026-12-13 · **Workstream:** W-Art ([ROADMAP §5](ROADMAP.md#5-workstreams)) · **Sources:** [SPEC §9–10](SPEC.md#9-aesthetic-direction), [IDENTITY §8](IDENTITY.md), [ALIENS §1](ALIENS.md)
 
 **The question:** which visual direction can one creator plus agents sustain across dozens of assets, while it fits the horror tone, keeps cover and units readable from the isometric camera, and runs smoothly on an M3 with 8 GB?
 
-**Short answer:** **A (Floodlight)** for the world. Use **B (Phosphor)** as the tracker and hidden-movement view, which SPEC §9 already calls for. Keep **C (Dither)** in reserve: it is a filter you can switch on later if mixed-source assets stop matching. Section 6 explains why. The decision is yours.
+## Decision (creator, 2026-12-13)
+
+**The world look is A, Floodlight:** a dark, lit 3D world. All world art from here on is built to section 3's rules: flat-coloured low-poly, light carries the mood, own units always lit.
+
+**B Phosphor is not the tracker look.** If soldiers get a motion tracker or scanner for sensing unseen aliens, it should be simpler than B, in the spirit of the classic film-era handheld tracker the creator shared as reference: a small dedicated screen with:
+- a single-colour display
+- a sweep wedge fanning out from the carrier
+- a few concentric range arcs
+- soft, blurred blips that fade between pings
+- one large number showing the distance to the nearest contact
+- an audible ping
+
+That is a description of qualities, not a spec, and the design must be original: no copying of the film prop's layout, labels or markings. Whether the hidden-movement screen borrows this tracker look is open.
+
+---
+
+**Original recommendation (before the decision):** **A (Floodlight)** for the world. Use **B (Phosphor)** as the tracker and hidden-movement view, which SPEC §9 already calls for. Keep **C (Dither)** in reserve: it is a filter you can switch on later if mixed-source assets stop matching. Section 6 explains why. The decision is yours.
 
 ---
 
