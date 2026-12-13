@@ -476,7 +476,8 @@ func grenade(u: Unit, t: Vector2i) -> Array:
 
 
 ## Take-off: the landed craft lifts off and the mission ends at once. Whatever is inside the craft (the
-## tiles of an open "craft" evac zone) is extracted; whoever is outside is left behind and lost.
+## tiles of an open "craft" evac zone) is extracted; whoever is outside is left behind: captured, which is
+## effectively dead (creator, 2026-12-13; a rescue mission may come later, keyed on left_behind).
 ## Reads: soldier positions, evac_zones, where dead aliens lie. Writes: extracted / alive / left_behind /
 ## killed_by on soldiers, winner, command_log. Does NOT touch: the RNG, the map, alien state.
 ## Events: one "take_off" {zone, aboard: [ids], left_behind: [ids], recovered: ["<kind>_corpse"]}, then "game_over".

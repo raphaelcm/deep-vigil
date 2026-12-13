@@ -95,7 +95,7 @@ func test_left_behind() -> void:
 	var r: Dictionary = b.mission_result()
 	var ra: Dictionary = r["soldiers"][0]
 	t.check(r["outcome"] == "evacuated" and not ra["alive"] and ra["left_behind"] and not ra["extracted"] and ra["killed_by"] == "left_behind",
-		"a soldier outside the craft is left behind and lost")
+		"a soldier outside the craft is left behind (captured: dead to the roster)")
 	t.check(r["soldiers"][1]["extracted"] and r["soldiers"][1]["alive"], "the soldier aboard is extracted")
 	# Consumers keep working: the roster loses the one left behind and keeps the other.
 	var roster = Roster.new(2)

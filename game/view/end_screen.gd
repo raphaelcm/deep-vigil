@@ -32,7 +32,7 @@ func _ready() -> void:
 		if sol.get("extracted", false):
 			grid.add_child(_cell("extracted · %d/%d hp" % [sol["hp"], sol["max_hp"]], UiStyle.C_GOOD))
 		elif sol.get("left_behind", false):
-			grid.add_child(_cell("LEFT BEHIND", UiStyle.C_BAD))
+			grid.add_child(_cell("CAPTURED (left behind)", UiStyle.C_BAD))
 		elif sol["alive"]:
 			grid.add_child(_cell("alive · %d/%d hp" % [sol["hp"], sol["max_hp"]], UiStyle.C_GOOD))
 		else:

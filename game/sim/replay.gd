@@ -206,5 +206,5 @@ static func describe(b) -> String:
 		"" if b.winner == -1 else ", over: %s" % b.outcome()]]
 	for u in b.units:
 		lines.append("  #%d %-28s %s hp %d/%d pips %d%s" % [u.id, u.describe(), str(u.pos), max(u.hp, 0), u.max_hp, u.pips,
-			"  EXTRACTED" if u.extracted else ("  LEFT BEHIND" if u.left_behind else ("" if u.alive else "  DEAD"))])
+			"  EXTRACTED" if u.extracted else ("  LEFT BEHIND (captured)" if u.left_behind else ("" if u.alive else "  DEAD"))])
 	return "\n".join(lines)

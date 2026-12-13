@@ -1061,7 +1061,7 @@ func _take_off_fx(e: Dictionary) -> void:
 		shown[id]["out"] = true
 		unit_nodes[id].visible = false
 	for id in e["left_behind"]:
-		_log("%s is left behind." % _name_of(id))
+		_log("%s is left behind. The aliens take them." % _name_of(id))
 	if not e["recovered"].is_empty():
 		_log("Recovered from the hold: %s." % ", ".join(e["recovered"].map(func(r): return r.replace("_", " "))))
 	await _beat(0.6)
