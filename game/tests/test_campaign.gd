@@ -22,6 +22,7 @@ func run(runner) -> void:
 	test_research_gates_and_progress()
 	test_signal_intel_extends_expiry()
 	test_descent_ending()
+	test_acts_follow_calendar()
 	test_determinism()
 
 
@@ -248,3 +249,19 @@ func _scripted(seed: int) -> Array[String]:
 			c.set_research(avail[0])
 		c.end_week()
 	return c.story
+
+
+func test_acts_follow_calendar() -> void:
+	var c = Campaign.new(5)
+	while c.week < Data.ACT_WEEKS[2]:
+		c.incidents.clear()
+		c.bloom = 0.0
+		c.end_week()
+	t.check(c.act == 3, "act 3 begins on the calendar even if the Bloom is held down")
+	var nest_possible: bool = int(Data.INCIDENT_TYPES["nest"]["min_act"]) <= c.act
+	t.check(nest_possible, "nests (the beacon source) can appear by act 3")
+	var c2 = Campaign.new(5)
+	c2.bloom = float(Data.ACT_BLOOM[1])
+	c2.incidents.clear()
+	c2.end_week()
+	t.check(c2.act == 2, "a fast Bloom brings act 2 early")

@@ -35,6 +35,7 @@ const DEFECT_AT := 0                  # a region at or below this at review defe
 const DEFECTIONS_TO_LOSE := 3         # majority of the five regions
 const COLLAPSE_BELOW := 30            # mean confidence of non-defected regions
 const COLLAPSE_REVIEWS_TO_LOSE := 2   # consecutive reviews below COLLAPSE_BELOW
+const UNITED_MEAN_CONFIDENCE := 50   # a won campaign with no defections and this mean is "united"
 const CONFIDENCE_DRIFT := 2           # every non-defected region recovers this much at review
                                       # (lets a neglected region come back if you start answering it)
 
@@ -45,8 +46,12 @@ const BLOOM_PER_DEFECTED_REGION_PER_WEEK := 1
 const BLOOM_PER_OPEN_NEST_PER_WEEK := 2
 const BLOOM_SUPPRESSANT_FACTOR := 0.5 # weekly growth multiplier once researched
 
-# --- Acts, read off the Bloom (SPEC §3.3). Act 4 starts when the source is located.
-const ACT_THRESHOLDS := [0, 20, 45]   # bloom at which acts 1, 2, 3 begin
+# --- Acts (SPEC §3.3). Acts 1-3 follow the aliens' plan: they begin on the calendar, or earlier
+# if the Bloom gets there first. Driving them by Bloom alone stalled campaigns for players who
+# kept the Bloom down (no nests, so no beacon, so no endgame). Act 4 starts with the first nest
+# destroyed; act 5 when the source is located.
+const ACT_WEEKS := [1, 4, 8]          # week at which acts 1, 2, 3 begin at the latest
+const ACT_BLOOM := [0, 20, 40]        # Bloom at which acts 1, 2, 3 begin at the earliest
 const ACT_NAMES := ["", "First Contact", "Open War", "The Bloom", "Counteroffensive", "The Source"]
 
 # --- Incidents per week, by act (index = act). Each week's incidents are in distinct regions.
@@ -74,7 +79,7 @@ const INCIDENT_TYPES := {
 		"won_conf": 10, "won_bloom": -8, "lost_conf": -8, "lost_bloom": 3,
 		"ignored_conf": -6, "ignored_bloom": 0, "ignored_conf_all": 0,
 		"salvage": ["concord_beacon"]},
-	"descent": {"name": "The Descent", "min_act": 5, "weight": 0, "difficulty": 4, "weeks": 99,
+	"descent": {"name": "The Descent", "min_act": 5, "weight": 0, "difficulty": 4, "weeks": 99,  # fixed tier: no Bloom scaling
 		"won_conf": 0, "won_bloom": 0, "lost_conf": 0, "lost_bloom": 0,
 		"ignored_conf": 0, "ignored_bloom": 0, "ignored_conf_all": 0,
 		"salvage": []},

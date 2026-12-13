@@ -274,7 +274,7 @@ func _advance_research(events: Array) -> void:
 	if id == "locate_source":
 		act = 5
 		var inc := {"id": next_incident_id, "type": "descent", "region": "antarctica",
-			"difficulty": int(Data.INCIDENT_TYPES["descent"]["difficulty"]) + _bloom_tier(),
+			"difficulty": int(Data.INCIDENT_TYPES["descent"]["difficulty"]),
 			"seed": rng.randi(), "expires_week": 9999, "opened_week": week}
 		next_incident_id += 1
 		incidents.append(inc)
@@ -372,7 +372,7 @@ func _end(result: String, reason: String, events: Array) -> void:
 	var held := region_order.size() - defected_count()
 	var epithet := ""
 	if result == "won":
-		if defected_count() == 0 and mean_confidence() >= 60.0:
+		if defected_count() == 0 and mean_confidence() >= float(Data.UNITED_MEAN_CONFIDENCE):
 			epithet = "united"      # a coalition that held together
 		elif defected_count() == 0:
 			epithet = "fractured"   # everyone stayed, nobody trusts you
@@ -395,8 +395,8 @@ func _update_act(events: Array) -> void:
 	if act >= 4:
 		return
 	var target := act
-	for i in range(Data.ACT_THRESHOLDS.size()):
-		if bloom >= float(Data.ACT_THRESHOLDS[i]):
+	for i in range(Data.ACT_WEEKS.size()):
+		if week >= int(Data.ACT_WEEKS[i]) or bloom >= float(Data.ACT_BLOOM[i]):
 			target = maxi(target, i + 1)
 	if target > act:
 		act = target
