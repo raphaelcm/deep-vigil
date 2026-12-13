@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Deep Vigil (tactical prototype)"
 config/version="0.1.0-playtest"
-run/main_scene="res://view/main.tscn"
+run/main_scene="res://view/game.tscn"
 config/features=PackedStringArray("4.8")
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Deep Vigil"

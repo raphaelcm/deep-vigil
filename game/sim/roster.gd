@@ -244,12 +244,28 @@ func to_data() -> Dictionary:
 
 static func from_data(d: Dictionary) -> RefCounted:
 	var r = load("res://sim/roster.gd").new(1, 0)
-	r.soldiers = (d["soldiers"] as Array).duplicate(true)
-	r.day = d["day"]
-	r.missions_run = d["missions_run"]
+	r.soldiers = (d["soldiers"] as Array).map(func(s): return _record_from_data(s))
+	r.day = int(d["day"])
+	r.missions_run = int(d["missions_run"])
 	r.rng.seed = str(d["rng_seed"]).to_int()
 	r.rng.state = str(d["rng_state"]).to_int()
 	return r
+
+
+## JSON turns every number into a float; put the int fields back to ints (mobility stays a float),
+## so a reloaded record is the same record (same JSON, same "%d"/str() text).
+static func _record_from_data(src: Dictionary) -> Dictionary:
+	var s: Dictionary = src.duplicate(true)
+	for k in ["id", "rank", "xp", "max_hp", "aim", "reactions", "wound_days", "fatigue", "missions",
+			"kills", "shots", "hits", "wounds_taken", "joined_day"]:
+		s[k] = int(s[k])
+	s["mobility"] = float(s["mobility"])
+	var d: Dictionary = s["death"]
+	if not d.is_empty():
+		d["day"] = int(d["day"])
+		d["mission"] = int(d["mission"])
+		d["squadmates"] = (d["squadmates"] as Array).map(func(x): return int(x))
+	return s
 
 
 # ---------------------------------------------------------------- printing

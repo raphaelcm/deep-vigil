@@ -32,8 +32,14 @@ func fake_result(won: bool, dead_ids: Array = [], killed: Dictionary = {"whisper
 		var alive := not dead_ids.has(i)
 		soldiers.append({"roster_id": i, "alive": alive, "hp_start": 8, "hp_end": 8 if alive else 0,
 			"kills": 1, "shots": 3, "hits": 1})
+	# Like a battle's MissionResult: one corpse per dead alien on a won field.
+	var rec: Array = recovered.duplicate()
+	if won:
+		for kind in killed:
+			for i in range(int(killed[kind])):
+				rec.append("%s_corpse" % kind)
 	return {"outcome": "victory" if won else "defeat", "turns": 9, "soldiers": soldiers,
-		"aliens_killed": killed if won else {}, "recovered": recovered}
+		"aliens_killed": killed if won else {}, "recovered": rec}
 
 
 ## Replace the week's incidents with one of a known type and region.

@@ -92,6 +92,8 @@ The boundary between a battle and the campaign. W-Soldiers produces it from a fi
 }
 ```
 
+`recovered` is the one statement of what came off the field, on any outcome (an evacuation brings home the corpses inside the dropship). The campaign adds the site's own salvage (by incident type, on a win only) and treats `aliens_killed` as statistics only. (Until 2026-12-13 the campaign also made a corpse per kind from `aliens_killed`, so every corpse counted twice.)
+
 Battle input, symmetrically: `Battle.new(seed, setup_units, squad)` where `squad` is an optional array of **combat records** from `roster.squad_for(ids)`: `{roster_id, name, role, weapon, max_hp, aim, mobility, reactions}`. The battle reads only those fields and never sees the roster; at most 4 records (the map has 4 Vigil spawns). Without a squad the battle spawns its default squad exactly as before. `battle.squad_records` holds a copy of the squad given (`[]` for the default squad) so a replay header can record it; a replay of a roster battle must pass it back as `Battle.new(seed, true, header.squad)` (`replay.gd` still calls `Battle.new(seed)`: W-Playtest).
 
 **Evac (2026-12-13, creator's model).** The squad lands in a Vigil craft; its inside is an evac zone. Extraction is the craft taking off: `battle.take_off()` (`can_take_off()` to ask: Vigil's turn, at least one soldier aboard; it costs no pips, it is the craft's act). It ends the mission at once: soldiers inside are extracted (`u.extracted`), soldiers outside are left behind and lost (`u.left_behind`, `alive` false), alien corpses inside come home. `battle.is_aboard(u)` says who would go. Zones are data in `battle.evac_zones`: `{id, kind, tiles, open}`. Today one zone: id `"dropship"`, kind `"craft"`, the tiles around the spawns, always open, derived from the seed (no RNG drawn), so replay headers don't carry it. Later: a `"rope"` kind (a hovering ship pulls soldiers up one at a time; only those pulled up, and what they carry, get out; a soldier pulled up early gets no victory XP if the rest win: creator), a craft that lands somewhere distant, or a zone to clear first (`open` false until then). If a mission spec ever picks zones, they become a battle input and ride in the replay header like `squad`. Consumers today: the roster treats an extracted soldier as a survivor (survival XP, wounds, fatigue; no victory XP on an evacuation) and a left-behind one as dead; the campaign treats `"evacuated"` as a lost mission (its per-death confidence penalty already rewards getting people out). W-Campaign UI: show "EVACUATED", not "DEFEAT"; say who got out and who was left behind.
@@ -112,7 +114,24 @@ The campaign owns the clock and chooses missions; the roster owns soldiers. Neit
 | `recruit(cls = "")` | — | a new record | recruit pools and costs (campaign decides when and how many) |
 | `memorial()`, `active()`, `display_name(s)`, `to_data()` / `Roster.from_data(d)` | records | — | — |
 
-Soldier records are plain JSON-safe Dictionaries; their field list is the docblock at the top of `roster.gd`.
+Soldier records are plain JSON-safe Dictionaries; their field list is the docblock at the top of `roster.gd`. `Roster.from_data` puts the int fields back to ints after JSON, so a reloaded record is the same record.
+
+### Shared contract: the campaign flow (`game/sim/campaign_flow.gd`)
+
+campaign.gd, roster.gd and a battle never call each other. Something has to: apply one MissionResult to both, pass the campaign's time to the roster, turn a recruit purchase into a soldier, turn research into what soldiers carry. That is `CampaignFlow`, a headless sim module (so the loop is testable without a window), and the screens only call it.
+
+| Part | Reads | Writes | Does NOT touch |
+|---|---|---|---|
+| `sim/campaign_flow.gd` | player verbs; a finished battle's MissionResult | through public APIs only: `campaign.launch/resolve/end_week/purchase/set_research`, `roster.squad_for/apply_mission_result/advance_days/recruit`; its own `pending` (the launched battle's setup) and `chronicle` (soldier story lines); save files | campaign or roster internals, battle rules, the view. It builds the battle setup but never runs a battle |
+| `view/game.gd` (+ `strategy_screen.gd`, `roster_screen.gd`, `campaign_ui.gd`) | player input; the flow (read-only); the tactical view's `mission_over` | flow verbs; `user://campaign/save.json` after every change; `battle` (the running battle or null) for the Playtest recorder | campaign/roster internals, battle rules, the tactical view's internals |
+| `view/main.gd` campaign hook | `mission` = `{seed, squad, name, region_name}`, set before the node enters the tree | emits `mission_over(battle.mission_result())` at game over instead of opening the playtest end screen | anything when `mission` is empty: single missions play exactly as before |
+
+The verbs: `launch(incident_id, squad_ids)` → `{incident_id, type, name, region, difficulty, seed, squad_ids, squad}` (build the battle with `Battle.new(seed, true, squad)`); `finish(result)` → roster events then campaign events, each with `text`; `end_week()` (passes 7 days to the roster); `recruit()`; `hire_scientist()`; `set_research(id)`; `launch_blocker()` says why the dropship can't fly; `to_data()` / `from_data()` / `save()` / `load_file()`.
+
+- **Loadout.** Research flags become battle stats at launch, on the combat records, never on the soldier's own record: `composite_armor` adds `ARMOR_HP` (2) max HP. `coherent_rifle` does nothing yet: the battle has no such weapon (`battle.gd` WEAPONS is W-Balance/W-Content's). The research screen says so next to it. Intel flags (`intel_whisperer`, `intel_rattler`) show as the research's text only.
+- **One battle at a time.** While `pending` is set the week cannot end. A game closed mid-battle reloads with `pending` and flies the same battle again from the drop (same seed, same squad).
+- **Persistence.** `campaign.gd` gained `to_data()` / `from_data()` (plain data, no behaviour change); a test saves and reloads a campaign at every step of a real-battle loop and checks it tells the same story.
+- **Difficulty** is shown on incidents as a tier but still not a battle input (see above).
 
 ### Wave 1
 
@@ -150,7 +169,7 @@ Soldier records are plain JSON-safe Dictionaries; their field list is the docblo
 
 ### Later waves (start when wave 1 lands)
 
-- **W-Campaign UI:** the one strategy screen and the roster screen over W-Strategy and W-Soldiers (M3).
+- **W-Campaign UI:** the one strategy screen and the roster screen over W-Strategy and W-Soldiers (M3). **Landed 2026-12-13:** the game opens on a title screen (Continue / New campaign / Single mission); the loop runs week → incident → squad → battle → debrief → week report → … → the Descent → ending, saved after every step. Owns `sim/campaign_flow.gd`, `view/game.gd`, `view/game.tscn` (the main scene), `view/strategy_screen.gd`, `view/roster_screen.gd`, `view/campaign_ui.gd`, `tests/test_campaign_flow.gd`, and the `mission` hook in `view/main.gd`.
 - **W-Balance:** an AI-vs-AI harness running thousands of missions and campaigns, reporting balance numbers on every push (M3 onward).
 - **W-Dread:** panic, mind effects, infestation, motion tracker, darkness and the dread-screen art (M4). The tracker follows the decision in [ART_DIRECTION.md](ART_DIRECTION.md): simple, single-colour, sweep and blips, original design.
 - **W-Content:** more aliens, weapons, maps and research, as data where possible.
@@ -168,6 +187,9 @@ Polish items noticed in play. Batched, not single-threaded.
 - Tight squads block a lot of overwatch: is the 8-tile stray overshoot too punishing?
 - Synthesized sounds need a listening pass (levels, harshness).
 - Dread screen is plain black; needs art (W-Dread).
+- Campaign: a dead soldier's callsign goes back in the pool, so a recruit can later earn "Wick" too. Poignant or confusing?
+- Campaign: incidents show a tier that changes nothing in battle until difficulty is a battle input.
+- Campaign: the debrief and week report are lists of sentences; worth a pass once real play shows what people read.
 
 ## 7. Decisions only the creator makes
 

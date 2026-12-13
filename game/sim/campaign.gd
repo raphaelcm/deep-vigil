@@ -205,13 +205,6 @@ func resolve(result: Dictionary) -> Array:
 		missions_won += 1
 		for it in t["salvage"]:
 			gained.append(it)
-		for kind in result.get("aliens_killed", {}):
-			if int(result["aliens_killed"][kind]) > 0:
-				gained.append("%s_corpse" % kind)
-		for it in result.get("recovered", []):
-			gained.append(String(it))
-		for it in gained:
-			items[it] = int(items.get(it, 0)) + 1
 		if inc["type"] == "nest":
 			nests_destroyed += 1
 			if act < 4:
@@ -219,10 +212,16 @@ func resolve(result: Dictionary) -> Array:
 				_event(events, "act", "Act 4: %s. Vigil takes the fight to the nests." % act_name())
 	else:
 		missions_lost += 1
+	# What came off the field is the battle's `recovered` list (ROADMAP §5): every corpse on a won
+	# field, only those inside the dropship on an evacuation. aliens_killed is statistics only.
+	for it in result.get("recovered", []):
+		gained.append(String(it))
+	for it in gained:
+		items[it] = int(items.get(it, 0)) + 1
 	var text := "%s in %s: %s. %s confidence %+d, Bloom %+d.%s%s" % [t["name"], _region_name(region),
-		"VICTORY" if won else "DEFEAT", _region_name(region), conf_delta, int(bloom_delta),
+		{"victory": "VICTORY", "evacuated": "EVACUATED"}.get(result.get("outcome", ""), "DEFEAT"), _region_name(region), conf_delta, int(bloom_delta),
 		(" %d dead." % dead) if dead > 0 else "",
-		(" Recovered: %s." % ", ".join(gained)) if not gained.is_empty() else ""]
+		(" Recovered: %s." % _count_list(gained)) if not gained.is_empty() else ""]
 	_event(events, "mission", text, {"won": won, "dead": dead, "region": region})
 	_check_loss(events)
 	return events
@@ -455,6 +454,17 @@ func _change_conf(region: String, delta: int) -> void:
 	regions[region]["confidence"] = clampi(int(regions[region]["confidence"]) + delta, 0, 100)
 
 
+## ["alloy", "whisperer_corpse", "whisperer_corpse"] -> "alloy, whisperer corpse ×2"
+func _count_list(ids: Array[String]) -> String:
+	var counts := {}
+	for it in ids:
+		counts[it] = int(counts.get(it, 0)) + 1
+	var parts: Array[String] = []
+	for it in counts:
+		parts.append(String(it).replace("_", " ") + (" ×%d" % counts[it] if counts[it] > 1 else ""))
+	return ", ".join(parts)
+
+
 func _region_name(id: String) -> String:
 	return regions[id]["name"] if regions.has(id) else id.capitalize()
 
@@ -468,3 +478,70 @@ func _event(events: Array, type: String, text: String, extra: Dictionary = {}) -
 
 func _say(text: String) -> void:
 	story.append("W%02d  %s" % [week, text])
+
+
+# ---------------------------------------------------------------- persistence
+# Added by W-Campaign UI so a campaign can be saved between weeks and missions.
+# Plain data out and back; no behaviour changes. JSON turns ints into floats, so from_data
+# casts every number back to the type the rest of this file expects.
+
+func to_data() -> Dictionary:
+	return {"seed_value": seed_value, "rng_seed": str(rng.seed), "rng_state": str(rng.state),
+		"week": week, "credits": credits, "bloom": bloom, "scientists": scientists, "act": act,
+		"regions": regions.duplicate(true), "region_order": region_order.duplicate(),
+		"incidents": incidents.duplicate(true), "active": active.duplicate(true),
+		"missions_this_week": missions_this_week, "next_incident_id": next_incident_id,
+		"research_current": research_current, "research_progress": research_progress.duplicate(),
+		"research_done": research_done.duplicate(), "unlocks": unlocks.duplicate(), "items": items.duplicate(),
+		"collapse_streak": collapse_streak, "fallen": fallen.duplicate(),
+		"missions_won": missions_won, "missions_lost": missions_lost, "nests_destroyed": nests_destroyed,
+		"state": state, "ending": ending.duplicate(true), "story": story.duplicate(), "history": history.duplicate(true)}
+
+
+static func from_data(d: Dictionary) -> RefCounted:
+	var c = load("res://sim/campaign.gd").new(int(d["seed_value"]))
+	c.rng.seed = str(d["rng_seed"]).to_int()
+	c.rng.state = str(d["rng_state"]).to_int()
+	c.week = int(d["week"])
+	c.credits = int(d["credits"])
+	c.bloom = float(d["bloom"])
+	c.scientists = int(d["scientists"])
+	c.act = int(d["act"])
+	c.regions = {}
+	for id in d["regions"]:
+		var r: Dictionary = d["regions"][id]
+		c.regions[id] = {"name": String(r["name"]), "funding": int(r["funding"]),
+			"confidence": int(r["confidence"]), "defected": bool(r["defected"])}
+	c.region_order.assign(d["region_order"])
+	c.incidents = (d["incidents"] as Array).map(func(inc): return _incident_from_data(inc))
+	c.active = _incident_from_data(d["active"]) if not (d["active"] as Dictionary).is_empty() else {}
+	c.missions_this_week = int(d["missions_this_week"])
+	c.next_incident_id = int(d["next_incident_id"])
+	c.research_current = String(d["research_current"])
+	c.research_progress = _int_values(d["research_progress"])
+	c.research_done = _int_values(d["research_done"])
+	c.unlocks = (d["unlocks"] as Dictionary).duplicate()
+	c.items = _int_values(d["items"])
+	c.collapse_streak = int(d["collapse_streak"])
+	c.fallen.assign((d["fallen"] as Array).map(func(x): return int(x)))
+	c.missions_won = int(d["missions_won"])
+	c.missions_lost = int(d["missions_lost"])
+	c.nests_destroyed = int(d["nests_destroyed"])
+	c.state = String(d["state"])
+	c.ending = (d["ending"] as Dictionary).duplicate(true)
+	c.story.assign(d["story"])
+	c.history = (d["history"] as Array).duplicate(true)
+	return c
+
+
+static func _incident_from_data(inc: Dictionary) -> Dictionary:
+	return {"id": int(inc["id"]), "type": String(inc["type"]), "region": String(inc["region"]),
+		"difficulty": int(inc["difficulty"]), "seed": int(inc["seed"]),
+		"expires_week": int(inc["expires_week"]), "opened_week": int(inc["opened_week"])}
+
+
+static func _int_values(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k in d:
+		out[String(k)] = int(d[k])
+	return out

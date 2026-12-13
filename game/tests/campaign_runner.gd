@@ -96,8 +96,12 @@ func _fight(c, spec: Dictionary) -> Dictionary:
 	if won:
 		killed["whisperer"] = rng.randi_range(0, 4)
 		killed["rattler"] = rng.randi_range(0, 3)
+	var recovered: Array = []  # like a battle: one corpse per dead alien on a won field
+	for kind in killed:
+		for i in range(int(killed[kind])):
+			recovered.append("%s_corpse" % kind)
 	return {"outcome": "victory" if won else "defeat", "turns": 10, "soldiers": soldiers,
-		"aliens_killed": killed, "recovered": []}
+		"aliens_killed": killed, "recovered": recovered}
 
 
 func _choose_research(c, policy: String) -> void:

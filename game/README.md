@@ -8,7 +8,11 @@ This is a gray-box prototype of the tactical layer, built in Godot 4. It is phas
 2. Open `game/project.godot` in Godot and press **Play** (F5).
 3. Or run from a terminal: `/Applications/Godot.app/Contents/MacOS/Godot --path game`
 
-Optional user arguments go after `--`:
+The game opens on a title screen: **Continue campaign**, **New campaign** or **Single mission**. A campaign is saved after every step to `user://campaign/save.json` (on a Mac, `~/Library/Application Support/Deep Vigil/campaign/`).
+
+`-- --campaign-shots=/some/dir` plays a scripted tour of every campaign screen and saves a screenshot of each.
+
+Optional user arguments for a single mission go after `--` (any of them skips the title screen):
 - `--seed=N` picks the map. The default is 7.
 - `--shot=/path/out.png` saves a screenshot and quits.
 - Add `--demo` to also play one move and an alien turn, then save a second screenshot (`out_2.png`).
@@ -89,6 +93,9 @@ The simulation and the presentation are strictly separated (SPEC §10.3).
 | `sim/los.gd`, `sim/pathing.gd`, `sim/cover.gd` | The map (read-only) | Nothing (pure queries) | Any state |
 | `sim/battle.gd` (the tactical sim) | Commands (incl. `take_off` of the dropship) | Battle state; an event list per command | Rendering, input, Nodes |
 | `sim/ai.gd` | A perception-filtered view built by the battle | Commands only | The true positions of soldiers it hasn't perceived |
+| `sim/campaign.gd`, `sim/roster.gd` | Player verbs / MissionResults | Campaign state / soldier records | Each other, battles, the view |
+| `sim/campaign_flow.gd` | Player verbs, MissionResults | Campaign and roster, through their public APIs only; battle setups; saves | Campaign/roster internals, battle rules, the view |
+| `view/game.gd` + campaign screens | Input, the flow (read-only) | Flow verbs, the save file | Sim internals, the tactical view's internals |
 | `view/sound.gd` | Sound names and world positions from the view | Its own audio players | Battle state, rendering, input |
 | `view/look/floodlight.gd` (the look: light, materials, fog of war, atmosphere) | Map geometry when building; unit id, kind and side; the squad's fog sets | Its own nodes, and the wall, object and unit-body nodes it hands the view | Sim state, camera, the gameplay overlays (move bands, rings, labels, tracers), HUD, playback timing, sound |
 | `tools/bench_view.gd` | `--seed`, `--bench=N` or `--look-shot=path` | One `VIEW_BENCH` JSON line, or a screenshot with nothing selected | The view's code (it only moves the camera) |

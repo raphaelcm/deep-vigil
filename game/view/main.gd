@@ -24,6 +24,13 @@ const C_PREVIEW := Color(1.0, 0.75, 0.25)
 const C_EVAC := Color(0.95, 0.85, 0.30)  # evac zone paint
 const BAND_COLORS := [Color(0.3, 0.85, 1.0, 0.26), Color(0.3, 0.85, 1.0, 0.13), Color(1.0, 0.8, 0.3, 0.09), Color(1.0, 0.6, 0.25, 0.05)]
 
+## Campaign hooks (W-Campaign UI). Set `mission` before adding this node to the tree to fight a
+## given battle: {"seed", "squad" (combat records, ROADMAP §5), "name", "region"}. The view then
+## emits mission_over(MissionResult) at game over instead of opening the playtest end screen.
+## With `mission` empty it plays a single mission exactly as before.
+signal mission_over(result: Dictionary)
+var mission: Dictionary = {}
+
 var battle
 var selected = null
 var shot_mode := "aimed"
@@ -100,7 +107,10 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
 			seed = int(arg.substr(7))
-	battle = Battle.new(seed)
+	if mission.is_empty():
+		battle = Battle.new(seed)
+	else:
+		battle = Battle.new(int(mission["seed"]), true, mission["squad"])
 	battle.ai_driver = AI.new()
 	_build_env()
 	_build_camera()
@@ -121,7 +131,10 @@ func _ready() -> void:
 	if selected != null:
 		focus_on(selected.pos, true)
 		_last_focused = selected
-	_log("Operation Hollow Lantern. Seed %d. Clear the area." % battle.seed_value)
+	if mission.is_empty():
+		_log("Operation Hollow Lantern. Seed %d. Clear the area." % battle.seed_value)
+	else:
+		_log("%s, %s. Clear the area." % [mission.get("name", "Mission"), mission.get("region_name", "")])
 	_refresh_all()
 	_maybe_screenshot()
 
@@ -1026,7 +1039,10 @@ func _play(events: Array) -> void:
 				alien_phase = false
 				_log(_game_over_line(e.get("outcome", "")))
 				_refresh_hud()
-				add_child(EndScreen.new())  # playtest kit: mission summary, play again, feedback
+				if mission.is_empty():
+					add_child(EndScreen.new())  # playtest kit: mission summary, play again, feedback
+				else:
+					mission_over.emit(battle.mission_result())  # the campaign shows the debrief
 		_refresh_hud()
 
 
