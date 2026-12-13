@@ -39,7 +39,9 @@ Placeholder bodies (capsules, a box) stay. Frame time on the M3: GPU about 1.4โ€
 - Hazard stripes on all half cover are fine for now. Environments should become more realistic later.
 - Soldier light: fine for now. When soldier and equipment models are fleshed out, mount the light on the **weapon**, not the head (a head lamp makes the head a target).
 - Move-band styling on the dark floor (the amber 3rd/4th pip bands dominate): deferred.
-- Hidden-movement screen: wants to see ideas that borrow the simple tracker look (see the decision above).
+- Hidden-movement screen: chose the full-screen tracker scope (mockup A, `game/art_lab/dread_tracker.tscn`). Now in the game: `game/view/look/tracker_screen.gd`.
+- **Aliens do not glow as a rule**: it makes them too easy to see. Perhaps one or two kinds have bioluminescence as a weakness (easier to spot at night) in exchange for other strengths. Which ones is deferred. (This narrows ALIENS.md ยง1, which gives all Concord organics bioluminescent accents.) In the game, role accents are now matte colour and aliens cast no light.
+- **Lighting should be natural to the mission**, not placed by rule. Day outdoors: daylight. Night, urban: city lights. Night, rural: little or no light, so soldiers carry and throw flares. Indoors: lit only if it makes sense (a landed, powered alien craft is lit; a shot-down one is not). The automatic wall lamps are a stand-in until maps carry this.
 
 ---
 

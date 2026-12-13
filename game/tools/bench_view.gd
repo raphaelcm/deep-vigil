@@ -6,23 +6,44 @@ extends Node
 ## Run: Godot --path game res://tools/bench_view.tscn -- --seed=3 --bench=600
 ## Or:  ... -- --seed=3 --look-shot=/abs/out.png [--zoom=N]  to capture the world with nothing selected
 ##      (no move overlay), for judging the look itself.
+## Or:  ... -- --seed=3 --hidden-shot=/abs/out.png  to capture the hidden-movement tracker once it has
+##      picked up movement (main's --demo-hidden captures it the moment it comes up, often still empty).
 ## Half the frames at the default zoom (20) sweeping across the map, half zoomed out (34) so the
 ## whole map, every light and every wall is on screen.
 
 func _ready() -> void:
 	var frames := 600
 	var shot := ""
+	var hidden_shot := ""
 	var zoom := 20.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bench="):
 			frames = a.substr(8).to_int()
 		elif a.begins_with("--look-shot="):
 			shot = a.substr(12)
+		elif a.begins_with("--hidden-shot="):
+			hidden_shot = a.substr(14)
 		elif a.begins_with("--zoom="):
 			zoom = a.substr(7).to_float()
 	var main: Node3D = load("res://view/main.tscn").instantiate()
 	add_child(main)
 	main.scripted = true
+	if hidden_shot != "":
+		await get_tree().create_timer(0.6).timeout
+		main._do(main.battle.end_turn())
+		while main.hidden_since < 0.0:
+			await get_tree().process_frame
+		var tracker = main.hidden_label.get_parent()
+		var waited := 0.0
+		while waited < 10.0 and main.hidden_since >= 0.0:
+			if tracker._contacts.values().any(func(c): return c["pinged"] >= 0.0 and Time.get_ticks_msec() / 1000.0 - c["pinged"] < 0.3):
+				break
+			await get_tree().process_frame
+			waited += get_process_delta_time()
+		get_viewport().get_texture().get_image().save_png(hidden_shot)
+		print("hidden shot saved: ", hidden_shot, " contacts: ", tracker._contacts.size(), " still hidden: ", main.hidden_since >= 0.0)
+		get_tree().quit()
+		return
 	if shot != "":
 		await get_tree().create_timer(0.8).timeout
 		main.selected = null

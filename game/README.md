@@ -72,7 +72,7 @@ The simulation core has headless tests:
 - Destructible walls and objects. Frag grenades.
 - Moves halt on new contact, and you pay only for the distance walked.
 - **Fire discipline:** a soldier on overwatch holds fire if a squadmate could be hit by a miss, and keeps the pip. Deliberate shots warn ⚠ when a squadmate is in the line of fire. When it happens on the alien turn, you see the shot they held (amber) and the squadmate in the way (red). Aliens have no such discipline.
-- **Hidden movement:** when aliens act out of sight during their turn, the board goes dark under a HIDDEN MOVEMENT screen (art to come). Their footsteps, voices, gunfire and collapsing cover are still heard, positioned in stereo where they happen. The screen lifts the moment something comes into view.
+- **Hidden movement:** when aliens act out of sight during their turn, the board gives way to a HIDDEN MOVEMENT tracker scope: aliens that move unseen show as soft blips (give or take a tile) when the sweep passes, with the distance to the nearest one. Their footsteps, voices, gunfire and collapsing cover are still heard, positioned in stereo where they happen. The screen lifts the moment something comes into view.
 - **Sound:** every effect is synthesized at startup (`view/sound.gd`, about 80 ms). There are no audio files.
 - Overwatch: each reserved pip pays for one reaction shot, and the Reactions stat sets the penalty.
 - Two alien types with **perception-limited AI** (D3):
@@ -98,7 +98,8 @@ The simulation and the presentation are strictly separated (SPEC §10.3).
 | `view/game.gd` + campaign screens | Input, the flow (read-only) | Flow verbs, the save file | Sim internals, the tactical view's internals |
 | `view/sound.gd` | Sound names and world positions from the view | Its own audio players | Battle state, rendering, input |
 | `view/look/floodlight.gd` (the look: light, materials, fog of war, atmosphere) | Map geometry when building; unit id, kind and side; the squad's fog sets | Its own nodes, and the wall, object and unit-body nodes it hands the view | Sim state, camera, the gameplay overlays (move bands, rings, labels, tracers), HUD, playback timing, sound |
-| `tools/bench_view.gd` | `--seed`, `--bench=N` or `--look-shot=path` | One `VIEW_BENCH` JSON line, or a screenshot with nothing selected | The view's code (it only moves the camera) |
+| `view/look/tracker_screen.gd` (hidden-movement screen: tracker scope) | The view's shown unit positions, the battle's unit list, the camera | Its own drawing, title label and ping sound | Sim state, when the screen shows (the view's playback decides), playback timing, `view/sound.gd` |
+| `tools/bench_view.gd` | `--seed`, `--bench=N`, `--look-shot=path` or `--hidden-shot=path` | One `VIEW_BENCH` JSON line, or a screenshot (nothing selected / the tracker once it has a contact) | The view's code (it only moves the camera) |
 | `view/*` (presentation) | Battle state (read-only) and events | Commands, through the battle's public API | Battle internals (it never mutates the sim directly) |
 
 Every sim script is a plain `RefCounted` with no scene tree. That keeps it testable headless, and later usable for replays and rewind.

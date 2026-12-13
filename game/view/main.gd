@@ -13,6 +13,7 @@ const CoverCalc = preload("res://sim/cover.gd")
 const Sound = preload("res://view/sound.gd")
 const EndScreen = preload("res://view/end_screen.gd")
 const Look = preload("res://view/look/floodlight.gd")
+const TrackerScreen = preload("res://view/look/tracker_screen.gd")
 
 const C_WHISPER := Color(0.25, 0.85, 0.95)
 const C_RATTLER := Color(0.62, 0.30, 0.95)
@@ -289,23 +290,14 @@ func _build_hud() -> void:
 	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   X: take off (dropship)   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
 	hud_banner = _hud_label(layer, Vector2(560, 120), 40)
 	hud_banner.add_theme_color_override("font_color", C_WARN)
-	# Dread screen: covers the board while aliens act unseen. Black for now; art goes in the ColorRect.
+	# Dread screen: covers the board while aliens act unseen, with the tracker scope.
 	hidden_layer = CanvasLayer.new()
 	hidden_layer.layer = 10
 	hidden_layer.visible = false
 	add_child(hidden_layer)
-	var dread := ColorRect.new()
-	dread.color = Color(0, 0, 0)
-	dread.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hidden_layer.add_child(dread)
-	hidden_label = Label.new()
-	hidden_label.text = "HIDDEN MOVEMENT"
-	hidden_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hidden_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hidden_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hidden_label.add_theme_font_size_override("font_size", 44)
-	hidden_label.add_theme_color_override("font_color", C_TARGET)
-	hidden_layer.add_child(hidden_label)
+	var tracker = TrackerScreen.new(self)  # the tracker scope: view/look/tracker_screen.gd
+	hidden_layer.add_child(tracker)
+	hidden_label = tracker.title
 
 
 func _hud_label(layer: CanvasLayer, pos: Vector2, size: int) -> Label:

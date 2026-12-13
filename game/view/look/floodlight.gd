@@ -1,7 +1,8 @@
 extends Node3D
 ## The tactical view's look: direction A, "Floodlight" (docs/ART_DIRECTION.md §3). A dark world
 ## where light does the work: flat-coloured low-poly, a cold fill over the whole board, sodium wall
-## lamps, a suit lamp on every soldier, aliens lit by their own bioluminescence, low mist.
+## lamps, a suit lamp on every soldier, low mist. Aliens are wet black with a matte role accent: they
+## give off no light (creator, 2026-12-13: glowing as a rule makes them too easy to see).
 ##
 ## Contract
 ## - Reads: the TacMap's geometry (size, walls, objects) when building; a unit's id, kind and side
@@ -17,7 +18,8 @@ extends Node3D
 ## 1. Fog of war is a material state, never a lighting accident. Visible tiles are lit; remembered
 ##    tiles ignore every light (flat, cold, dim); unexplored tiles are not drawn.
 ## 2. Everything the squad can see gets the cold fill, so nothing important is lit only by a lamp.
-## 3. Own soldiers always carry light. Aliens carry their own glow, and lose it when they die.
+## 3. Own soldiers always carry light; their lights go out when they die. Aliens carry none: a seen
+##    alien is lit by the fill like everything else in sight (rule 2).
 ## 4. Half cover wears hazard stripes; full cover is tall and trimmed. Height and stripe read in the dark.
 ## 5. No light implies a rule the game doesn't have: no helmet-torch cones (units have no facing;
 ##    vision is line of sight, all round).
@@ -382,21 +384,18 @@ func make_unit_body(u) -> Node3D:
 		cap2.radius = 0.22
 		cap2.height = 0.95
 		_body_part(body, cap2, Vector3(0, 0.475, 0), _alien_skin())
-		for i in range(3):  # neural crest: a fan of glowing fins
-			glows.append(_body_part(body, _box(Vector3(0.03, 0.3, 0.1)), Vector3(-0.07 + i * 0.07, 0.98, -0.04),
-				_std(C_WHISPER, 0.3, 0.0, C_WHISPER, 5.0), Vector3(-25, 0, -30 + i * 30)))
-		lights.append(_light(body, C_WHISPER, 1.6, 2.4, Vector3(0, 1.1, 0)))
+		for i in range(3):  # neural crest: a fan of fins in the role colour (psionic: cyan)
+			_body_part(body, _box(Vector3(0.03, 0.3, 0.1)), Vector3(-0.07 + i * 0.07, 0.98, -0.04),
+				_std(C_WHISPER, 0.5), Vector3(-25, 0, -30 + i * 30))
 	else:
 		_body_part(body, _box(Vector3(0.35, 0.35, 0.9)), Vector3(0, 0.2, 0), _alien_skin())
-		for i in range(4):  # bioluminescent spots along the back
-			glows.append(_body_part(body, _box(Vector3(0.08, 0.05, 0.08)), Vector3(0, 0.39, 0.3 - i * 0.2),
-				_std(C_RATTLER, 0.3, 0.0, C_RATTLER, 5.0)))
-		lights.append(_light(body, C_RATTLER, 1.4, 2.0, Vector3(0, 0.8, 0)))
+		for i in range(4):  # spots along the back in the role colour (Brood: violet)
+			_body_part(body, _box(Vector3(0.08, 0.05, 0.08)), Vector3(0, 0.39, 0.3 - i * 0.2), _std(C_RATTLER, 0.5))
 	_bodies[u.id] = {"lights": lights, "glows": glows}
 	return body
 
 
-## A dead unit's lights go out, so a corpse never reads as a live contact (rule 3).
+## A dead soldier's lights go out (rule 3).
 func set_unit_alive(id: int, alive: bool) -> void:
 	if not _bodies.has(id):
 		return

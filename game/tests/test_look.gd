@@ -1,10 +1,11 @@
 extends RefCounted
-## Tests for view/look/floodlight.gd's contract: fog states, destroyed cover, dead units.
+## Tests for view/look/floodlight.gd's contract: fog states, destroyed cover, unit lights.
 ## Runs headless, off the scene tree: it checks state, not pixels.
 
 const Look = preload("res://view/look/floodlight.gd")
 const TacMap = preload("res://sim/tac_map.gd")
 const Unit = preload("res://sim/unit.gd")
+const TrackerScreen = preload("res://view/look/tracker_screen.gd")
 
 
 func run(t) -> void:
@@ -56,19 +57,63 @@ func run(t) -> void:
 	look.apply_fog(seen, {})
 	t.check(look._lamps.size() == lamps_before - 1, "look: a lamp goes out with its wall")
 
-	# Units: own soldiers carry light; the dead carry none.
+	# Units: own soldiers carry light and lose it when they die; aliens carry none.
+	var al := Unit.new()
+	al.id = 1
+	al.side = Unit.Side.ALIEN
+	al.kind = "whisperer"
+	var abody: Node3D = look.make_unit_body(al)
+	t.check(abody.find_children("*", "Light3D", true, false).is_empty(), "look: aliens give off no light")
+	abody.free()
 	var u := Unit.new()
 	u.id = 0
-	u.side = Unit.Side.ALIEN
-	u.kind = "whisperer"
+	u.side = Unit.Side.VIGIL
+	u.kind = "soldier"
 	var body: Node3D = look.make_unit_body(u)
 	var light: OmniLight3D = look._bodies[0]["lights"][0]
-	t.check(light.visible, "look: a live alien glows")
+	t.check(light.visible, "look: a live soldier carries light")
 	look.set_unit_alive(0, false)
-	t.check(not light.visible, "look: a dead alien's glow is out")
+	t.check(not light.visible, "look: a dead soldier's light is out")
 	body.free()
 
 	look.free()
+	_tracker(t)
+
+
+## The tracker senses movement only: an alien that moves while the screen is up becomes a contact;
+## one that stays still does not; a dead one drops off.
+func _tracker(t) -> void:
+	var view := FakeView.new()
+	for i in 3:
+		var u := Unit.new()
+		u.id = i
+		u.side = Unit.Side.VIGIL if i == 0 else Unit.Side.ALIEN
+		view.battle.units.append(u)
+		view.shown[i] = {"pos": Vector2i(i * 5, 5), "alive": true}
+	var tr = TrackerScreen.new(view)
+	tr._start()
+	tr._sense()
+	t.check(tr._contacts.is_empty(), "tracker: nothing moved, nothing shows")
+	view.shown[1]["pos"] = Vector2i(9, 9)
+	tr._sense()
+	t.check(tr._contacts.has(1) and not tr._contacts.has(2), "tracker: the alien that moved shows; the still one doesn't")
+	t.check(tr._contacts[1]["at"].distance_to(Vector3(9.5, 0, 9.5)) <= 1.5, "tracker: a contact is within a tile of the alien")
+	view.shown[1]["alive"] = false
+	tr._sense()
+	t.check(tr._contacts.is_empty(), "tracker: a dead alien drops off")
+	tr.free()
+
+
+class FakeView extends RefCounted:
+	var battle := FakeBattle.new()
+	var shown := {}
+
+	func _tile_pos(tile: Vector2i) -> Vector3:
+		return Vector3(tile.x + 0.5, 0, tile.y + 0.5)
+
+
+class FakeBattle extends RefCounted:
+	var units: Array = []
 
 
 ## The floor's fog state as the module applied it. (Headless rendering keeps no MultiMesh data, so
