@@ -1005,7 +1005,7 @@ func _play(events: Array) -> void:
 			"check_fire":
 				await _hold_fire(e)
 			"reaction":
-				_log("REACTION FIRE: %s!" % _name_of(e["unit"]))
+				_log("%s takes a reaction shot." % _name_of(e["unit"]))
 			"shot":
 				var seen := _shown(e["unit"]) or _shown(e["target"])
 				if seen and battle.units[e["unit"]].side == Unit.Side.ALIEN:
