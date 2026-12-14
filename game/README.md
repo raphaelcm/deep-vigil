@@ -36,6 +36,10 @@ The simulation core has headless tests:
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game --script res://tests/run_tests.gd
 ```
 
+Or `game/tests/run_tests.sh`, which also fails if the runner itself does not run to its summary line (Godot exits 0 when it cannot parse `run_tests.gd`). The runner loads each suite (`tests/test_*.gd`, listed in `SUITES`) at run time: a suite that fails to compile, or any script error during the run, is reported as a failure and the exit code is non-zero.
+
+Balance numbers (W-Balance): `Godot --headless --path game --script res://tools/balance.gd -- --mode=missions|ranks|chain|campaign --n=200`. See the header of `game/tools/balance.gd`.
+
 ## Controls
 
 | Input | Action |

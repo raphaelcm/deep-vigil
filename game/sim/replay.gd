@@ -10,7 +10,8 @@ extends RefCounted
 ##
 ## Log file format (one JSON value per line, so a log cut short by a crash is still readable):
 ##   line 1:   {"type": "header", "format": 1, "seed": N, "squad": [roster combat records], "build": {...}, ...}
-##             ("squad" is the battle's squad input, Battle.squad_records; [] for the default squad)
+##             ("squad" is the battle's squad input, Battle.squad_records; [] for the default squad;
+##              "aliens" is its alien input, Battle.alien_kinds; [] or absent for the default six)
 ##   then:     {"type": "cmd", "i": index, "cmd": [command encoded]}
 ##   optional: {"type": "end", "reason": "game_over" | "quit" | "new_battle", "digest": "...", "commands": N}
 ##   optional: {"type": "mark", "at": index, "note": "..."}   (a moment the player flagged)
@@ -58,7 +59,7 @@ static func decode(v):
 ## The header line for a battle's log: everything Battle.new needs to rebuild it, plus `extra`
 ## (build stamp, start time) from the caller.
 static func header_line(b, extra: Dictionary = {}) -> String:
-	var h := {"type": "header", "format": FORMAT, "seed": b.seed_value, "squad": b.squad_records}
+	var h := {"type": "header", "format": FORMAT, "seed": b.seed_value, "squad": b.squad_records, "aliens": b.alien_kinds}
 	h.merge(extra)
 	return JSON.stringify(encode(h))
 
@@ -155,7 +156,7 @@ static func apply(b, cmd: Array) -> String:
 ## Returns {"battle", "applied": recorded commands consumed, "diverged_at": -1 or the first
 ## recorded index whose regenerated command differs, "error": "" or why it stopped}.
 static func play(log: Dictionary, upto: int = -1) -> Dictionary:
-	var b = Battle.new(int(log["header"].get("seed", 1)), true, log["header"].get("squad", []))
+	var b = Battle.new(int(log["header"].get("seed", 1)), true, log["header"].get("squad", []), log["header"].get("aliens", []))
 	b.ai_driver = AI.new()
 	var rec: Array = log["commands"]
 	var stop: int = rec.size() if upto < 0 else mini(upto, rec.size())

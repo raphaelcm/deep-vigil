@@ -30,6 +30,8 @@ const WEAPONS := {
 }
 const GRENADE := {"name": "frag grenade", "dmg": [3, 5], "radius": 2.0, "range": 10.0, "noise": 20, "terrain": 12}
 
+const DEFAULT_ALIENS := ["whisperer", "whisperer", "rattler", "whisperer", "rattler", "whisperer"]
+
 const SOLDIER_NAMES := ["Okafor", "Lindqvist", "Reyes", "Tanaka", "Moreau", "Kowalski", "Haddad", "Novak",
 	"Mbeki", "Sato", "Ferreira", "Ivanova", "Brennan", "Castillo", "Adeyemi", "Larsen"]
 const CALLSIGNS := ["Moth", "Deacon", "Sparrow", "Tinker", "Ghost", "Brick", "Halo", "Saint", "Rook", "Wick"]
@@ -43,6 +45,7 @@ var side: int = Unit.Side.VIGIL
 var winner: int = -1
 var command_log: Array = []
 var squad_records: Array = []        # the squad input as given (copy); [] for the default squad. Replay headers record it.
+var alien_kinds: Array = []          # the alien input as given (copy); [] for the default six. Replay headers record it.
 ## Evac zones, as data. Each: {"id": String, "kind": String, "tiles": Array[Vector2i], "open": bool}.
 ## kind says how the zone extracts. Today the only kind is "craft": a landed Vigil craft whose tiles are its
 ## inside; take_off() extracts whatever is inside and ends the mission (creator, 2026-12-13). The one zone is
@@ -59,10 +62,13 @@ var _vis_cache: Dictionary = {}      # unit id -> [pos, revision, tiles]
 
 
 ## squad: optional combat records from Roster.squad_for (ROADMAP §5). Empty spawns the default squad.
-func _init(seed: int = 1, setup_units: bool = true, squad: Array = []) -> void:
+## aliens: optional alien kinds to spawn, in spawn order ("whisperer" | "rattler"), at most 8 (the map's
+## alien spawn points). Empty spawns DEFAULT_ALIENS. The caller (campaign/balance) decides what a tier means.
+func _init(seed: int = 1, setup_units: bool = true, squad: Array = [], aliens: Array = []) -> void:
 	seed_value = seed
 	rng.seed = seed
 	squad_records = squad.duplicate(true)
+	alien_kinds = aliens.duplicate()
 	if setup_units:
 		var gen := MapGen.generate(seed)
 		map = gen["map"]
@@ -70,7 +76,7 @@ func _init(seed: int = 1, setup_units: bool = true, squad: Array = []) -> void:
 			_spawn_squad(gen["vigil_spawns"])
 		else:
 			_spawn_roster_squad(gen["vigil_spawns"], squad)
-		_spawn_aliens(gen["alien_spawns"])
+		_spawn_aliens(gen["alien_spawns"], DEFAULT_ALIENS if aliens.is_empty() else aliens)
 		evac_zones = [dropship_zone(map, gen["vigil_spawns"])]
 		_begin_side(Unit.Side.VIGIL)
 		update_vision()
@@ -130,8 +136,8 @@ func _spawn_roster_squad(spawns: Array, squad: Array) -> void:
 		add_unit(u)
 
 
-func _spawn_aliens(spawns: Array) -> void:
-	var kinds := ["whisperer", "whisperer", "rattler", "whisperer", "rattler", "whisperer"]
+func _spawn_aliens(spawns: Array, kinds: Array) -> void:
+	assert(kinds.size() <= spawns.size(), "more aliens than the map's alien spawn points")
 	for i in range(kinds.size()):
 		var u := Unit.new()
 		u.side = Unit.Side.ALIEN
@@ -752,7 +758,8 @@ func mission_result() -> Dictionary:
 		elif not u.alive:
 			killed[u.kind] = int(killed.get(u.kind, 0)) + 1
 	return {"outcome": outcome(), "turns": turn,
-		"soldiers": soldiers, "aliens_killed": killed, "recovered": _recovered()}
+		"soldiers": soldiers, "aliens_killed": killed, "recovered": _recovered(),
+		"aliens": units.filter(func(u): return u.side == Unit.Side.ALIEN).map(func(u): return u.kind)}
 
 
 ## What comes home: every dead alien on a won field; after a take-off, only those lying inside the craft;
