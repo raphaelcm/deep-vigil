@@ -47,6 +47,10 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 notarized=0
 if [ -z "$PROFILE" ]; then
 	warn "NOT NOTARIZED: DEEPVIGIL_NOTARY_PROFILE is empty. Signed only; testers will still see a Gatekeeper warning."
+elif ioreg -n Root -d1 -a 2>/dev/null | grep -A1 IOConsoleLocked | grep -q true; then
+	# notarytool keeps its profile in a keychain that only opens while the Mac is unlocked; while
+	# the screen is locked it reports the profile as "not found" even though it is there.
+	warn "NOT NOTARIZED: the Mac's screen is locked, so the notary profile \"$PROFILE\" can't be read. Unlock the Mac and run: game/tools/sign_macos.sh"
 elif ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
 	warn "NOT NOTARIZED: notarytool keychain profile \"$PROFILE\" is missing or cannot sign in. Signed only; testers will still see a Gatekeeper warning. Create it with: xcrun notarytool store-credentials $PROFILE"
 else
