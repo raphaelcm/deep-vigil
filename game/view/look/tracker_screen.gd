@@ -1,16 +1,19 @@
 extends Control
 ## The hidden-movement screen, in the simple tracker style the creator chose (docs/ART_DIRECTION.md;
 ## mockup A in art_lab/dread_tracker.tscn). The board goes away; a one-colour scope centred on the
-## squad sweeps round. Every living alien that has moved this alien turn, seen or unseen, shows as a
-## soft blip where it stopped, give or take a tile, lit when the sweep passes and fading until the next pass. One big number: metres to
-## the nearest movement. A soft ping on every hit.
+## squad sends out a wave from the centre, ring after ring. Every living alien that has moved this alien turn, seen or unseen, shows as a
+## soft blip where it is, give or take a tile. A blip lights (with a ping) the moment its movement is
+## sensed and again each time the wave passes, fading in between. One big number: metres to
+## the nearest movement. The view keeps the screen up until every blip has had a full sweep
+## (hold_left), so no movement goes by unshown.
 ##
 ## Contract
 ## - Reads: the view's shown unit positions (view.shown), the battle's unit list, the view's camera
 ##   (so up on the scope is up on the screen) and its _tile_pos().
 ## - Writes: its own drawing, its own title label (the view pulses it), its own ping player.
 ## - Called by: the view at the start of each alien turn (begin_alien_turn), so movement is counted
-##   from then, across every time the screen comes up and goes away during that turn.
+##   from then, across every time the screen comes up and goes away during that turn; and before the
+##   view takes the screen down (hold_left), which senses at once and says how long to keep it up.
 ## - Does NOT touch: sim state; when the screen shows (the view's hidden layer decides, in playback);
 ##   playback timing; view/sound.gd.
 ## Senses movement only, like a motion tracker: an alien that hasn't moved this turn shows nothing.
@@ -20,17 +23,18 @@ const Unit = preload("res://sim/unit.gd")
 const INK := Color(0.62, 1.0, 0.72)  # the one colour of the display
 const RANGE_TILES := 24.0            # outer arc: most of a 30x30 map
 const METRES_PER_TILE := 2.0         # an assumption: SPEC fixes no tile scale yet
-const SWEEP_SEC := 2.4               # one turn of the sweep
-const FADE_SEC := 1.6                # a blip's glow after the sweep passes
+const SWEEP_SEC := 2.4               # one wave, from the centre to the outer ring
+const FADE_SEC := 1.6                # a blip's glow after the wave passes
 
 var view
 var title: Label
 var _started := false
 var _base := {}       # alien id -> shown tile when the screen came up
 var _contacts := {}   # alien id -> {at: Vector3, tile: Vector2i, pinged: float (secs, -1 = not yet)}
-var _sweep := -PI / 2.0
+var _wave := 0.0  # the wave's radius, in tiles
 var _rng := RandomNumberGenerator.new()
 var _ping: AudioStreamPlayer
+var _last_motion := -INF  # secs: when the tracker last sensed an alien move
 
 
 func _init(v) -> void:
@@ -58,14 +62,16 @@ func _process(delta: float) -> void:
 	if not _started:  # shown without a turn start (demos): count from now
 		_start()
 	_sense()
-	var before := _sweep
-	var step := TAU * delta / SWEEP_SEC
-	_sweep = fposmod(_sweep + step + PI, TAU) - PI
+	var before := _wave
+	_wave += RANGE_TILES * delta / SWEEP_SEC
+	if _wave > RANGE_TILES:  # the next wave leaves the centre
+		before = 0.0
+		_wave = fmod(_wave, RANGE_TILES)
 	var hit := false
 	for id in _contacts:
 		var c: Dictionary = _contacts[id]
-		var a := _to_scope(c["at"]).angle()
-		if fposmod(a - before, TAU) <= step:
+		var d := minf(_to_scope(c["at"]).length(), RANGE_TILES)
+		if d > before and d <= _wave:
 			c["pinged"] = now
 			hit = true
 	if hit:
@@ -80,6 +86,7 @@ func begin_alien_turn() -> void:
 
 func _start() -> void:
 	_started = true
+	_last_motion = -INF
 	_base.clear()
 	_contacts.clear()
 	_rng.seed = 7
@@ -99,9 +106,20 @@ func _sense() -> void:
 		var tile: Vector2i = s["pos"]
 		if tile == _base.get(u.id, tile) or (_contacts.has(u.id) and _contacts[u.id]["tile"] == tile):
 			continue
-		# A tracker senses movement, not exact positions: off by up to a tile.
+		# A tracker senses movement, not exact positions: off by up to a tile. The blip lights at once.
+		var now := Time.get_ticks_msec() / 1000.0
 		var at: Vector3 = view._tile_pos(tile) + Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1))
-		_contacts[u.id] = {"at": at, "tile": tile, "pinged": -1.0}
+		if not _contacts.has(u.id) and _ping != null and _ping.is_inside_tree():
+			_ping.play()
+		_contacts[u.id] = {"at": at, "tile": tile, "pinged": now}
+		_last_motion = now
+
+
+## Seconds the screen should stay up so the latest movement gets a full sweep. Senses first, so
+## movement shown this very frame counts.
+func hold_left() -> float:
+	_sense()
+	return maxf(0.0, SWEEP_SEC - (Time.get_ticks_msec() / 1000.0 - _last_motion))
 
 
 func _centre() -> Vector3:
@@ -136,13 +154,16 @@ func _draw() -> void:
 	for a in range(0, 360, 30):  # bearing ticks
 		var u := Vector2.from_angle(deg_to_rad(a))
 		draw_line(c + u * (radius - 8), c + u * radius, Color(INK, 0.35), 1.5)
-	var slices := 28
-	for i in slices:  # the sweep and its fading tail
-		var a0 := _sweep - deg_to_rad(70.0) * float(i) / slices
-		var a1 := _sweep - deg_to_rad(70.0) * float(i + 1) / slices
-		draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(a0) * radius, c + Vector2.from_angle(a1) * radius]),
-			Color(INK, 0.32 * pow(1.0 - float(i) / slices, 2.0)))
-	draw_line(c, c + Vector2.from_angle(_sweep) * radius, Color(INK, 0.9), 2.0, true)
+	var front := _wave * k
+	var trail := radius * 0.3
+	var rings := 24
+	for i in rings:  # the wave's fading wake, inside its front
+		var r := front - trail * float(i) / rings
+		if r <= 0.0:
+			break
+		draw_arc(c, r, 0, TAU, 96, Color(INK, 0.18 * pow(1.0 - float(i) / rings, 2.0)), trail / rings + 1.0, true)
+	if front > 0.0:
+		draw_arc(c, front, 0, TAU, 128, Color(INK, 0.9), 2.0, true)
 	var now := Time.get_ticks_msec() / 1000.0
 	var nearest := INF
 	for id in _contacts:

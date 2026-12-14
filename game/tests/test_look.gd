@@ -98,9 +98,13 @@ func _tracker(t) -> void:
 	tr._sense()
 	t.check(tr._contacts.has(1) and not tr._contacts.has(2), "tracker: the alien that moved shows; the still one doesn't")
 	t.check(tr._contacts[1]["at"].distance_to(Vector3(9.5, 0, 9.5)) <= 1.5, "tracker: a contact is within a tile of the alien")
+	t.check(tr._contacts[1]["pinged"] >= 0.0, "tracker: a blip lights the moment its movement is sensed, not when the sweep comes round")
+	t.check(tr.hold_left() > tr.SWEEP_SEC - 0.5, "tracker: after a movement it asks for a full sweep before the screen goes")
+	view.shown[2]["pos"] = Vector2i(12, 12)
+	t.check(tr.hold_left() > 0.0 and tr._contacts.has(2), "tracker: movement shown just before the screen goes is still sensed and held")
 	view.shown[1]["alive"] = false
 	tr._sense()
-	t.check(tr._contacts.is_empty(), "tracker: a dead alien drops off")
+	t.check(not tr._contacts.has(1) and tr._contacts.has(2), "tracker: a dead alien drops off")
 	tr.free()
 
 

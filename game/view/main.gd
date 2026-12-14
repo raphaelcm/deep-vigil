@@ -841,6 +841,9 @@ func _hide_hidden() -> void:
 	var shown_for: float = (Time.get_ticks_msec() / 1000.0 - hidden_since) / PACE
 	if shown_for < HIDDEN_MIN_SEC:
 		await _beat(HIDDEN_MIN_SEC - shown_for)
+	var hold: float = tracker.hold_left()  # every blip gets a full sweep before the screen goes
+	if hold > 0.0:
+		await get_tree().create_timer(hold).timeout
 	hidden_since = -1.0
 	hidden_layer.visible = false
 	sfx.drone(false)
@@ -926,9 +929,9 @@ func _play(events: Array) -> void:
 					# Unseen: the board stays dark, but the footsteps are still heard, from where they are.
 					for t in e["path"]:
 						sfx.play(step, _tile_pos(t))
+						shown[u.id]["pos"] = t  # the tracker follows the movement as it happens
 						await _beat(HIDDEN_STEP_SEC)
 					node.position = _tile_pos(e["path"][-1])
-					shown[u.id]["pos"] = e["path"][-1]
 				if u.side == Unit.Side.VIGIL:
 					_refresh_fog()
 			"spotted":
