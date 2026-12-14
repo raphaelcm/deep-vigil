@@ -49,14 +49,12 @@ func _rattler(b, a: Unit) -> Array:
 		var best = null
 		var best_score := INF
 		for t in search["cost"]:
-			var d := Los.dist(t, goal)
 			var need: int = b.pips_for_move(a, search["cost"][t])
-			var score := d * 10.0 + need
-			if d <= 1.5 and need < a.pips:
-				score -= 1000.0  # can reach and still strike
-			if score < best_score:
-				best_score = score
+			if Los.dist(t, goal) <= 1.5 and need < a.pips and need < best_score:
+				best_score = need  # can reach and still strike
 				best = t
+		if best == null:
+			best = _route_step(b, a, goal, a.pips)
 		if best == null or best == a.pos:
 			break
 		var moved: Array = b.move(a, best)
@@ -108,16 +106,21 @@ func _whisperer(b, a: Unit) -> Array:
 		return ev
 	var goal = _nearest_known(a)
 	if goal != null:
-		# Hunting: advance toward the last known position, preferring cover, keep a pip for overwatch.
+		# Hunting: advance along the walking route toward the last known position, ending next to the
+		# route in the best cover; keep a pip for overwatch.
 		var search: Dictionary = b.reachable_for(a, 2)
+		var step = _route_step(b, a, goal, 2)
 		var best_tile = null
 		var best_score := INF
-		for t in search["cost"]:
-			var cov: int = CoverCalc.cover_against(b.map, t, goal)["cover"]
-			var score: float = Los.dist(t, goal) - cov * 2.0 + b.rng.randf() * 0.5
-			if score < best_score:
-				best_score = score
-				best_tile = t
+		if step != null:
+			for t in search["cost"]:
+				if Los.dist(t, step) > 1.5:
+					continue
+				var cov: int = CoverCalc.cover_against(b.map, t, goal)["cover"]
+				var score: float = Los.dist(t, step) - cov * 2.0 + b.rng.randf() * 0.5
+				if score < best_score:
+					best_score = score
+					best_tile = t
 		if best_tile != null and best_tile != a.pos:
 			ev.append_array(b.move(a, best_tile))
 		if a.alive and a.pips > 0 and b.winner == -1:
@@ -143,9 +146,31 @@ func _wander(b, a: Unit) -> Array:
 	return b.move(a, options[b.rng.randi_range(0, options.size() - 1)])
 
 
-## An alien that can see a spot where it last knew of a soldier, and finds nobody there, forgets it.
-## Without this it walks to the spot and waits there for good (creator playtest: the last alien
-## sat on overwatch, out of sight, for the rest of the mission).
+## The farthest tile, within this many pips, along the walking route toward goal (or toward the
+## reachable tile nearest it). Null if no move gets closer. Following the route, not the straight
+## line, keeps aliens from sticking in dead ends: in the creator's playtest a Whisperer stood in a
+## walled pocket for 7 turns because every way out first led away from the squad.
+func _route_step(b, a: Unit, goal: Vector2i, pips: int):
+	var full: Dictionary = Pathing.reachable(b.map, a.pos, 1.0e9, b.occupied_except(a))
+	var target := a.pos
+	var best_d := Los.dist(a.pos, goal)
+	for t in full["cost"]:
+		var d := Los.dist(t, goal)
+		if d < best_d - 0.001 or (absf(d - best_d) < 0.001 and full["cost"][t] < full["cost"].get(target, INF)):
+			best_d = d
+			target = t
+	if target == a.pos:
+		return null
+	var budget: float = pips * a.mobility + a.move_credit
+	var step = null
+	for t in Pathing.path_to(full, target):
+		if full["cost"][t] <= budget:
+			step = t
+	return step
+
+
+## An alien that can see a spot where it last knew of a soldier, and finds nobody there, forgets it,
+## so it never waits for good at a spot that has gone cold.
 func _forget_empty(b, a: Unit) -> void:
 	for id in a.known.keys():
 		var p: Vector2i = a.known[id]

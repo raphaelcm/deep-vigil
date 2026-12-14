@@ -31,6 +31,7 @@ func run(runner) -> void:
 	test_grenade()
 	test_melee_once()
 	test_alien_forgets_empty_spot()
+	test_alien_leaves_dead_end()
 	test_mapgen_connected()
 	test_determinism()
 	test_full_games()
@@ -71,6 +72,30 @@ func test_alien_forgets_empty_spot() -> void:
 	AI.new().take_turn(b)
 	check(not a.known.has(v.id), "an alien forgets a remembered spot it can see is empty")
 	check(a.overwatch == 0, "with nothing known, it doesn't camp on overwatch")
+
+
+## An alien hunting a soldier it heard follows the walking route, even when the way out of a walled
+## pocket first leads away from the soldier (creator playtest: a Whisperer stood in such a pocket,
+## out of sight and silent, for 7 turns).
+func test_alien_leaves_dead_end() -> void:
+	var b = blank_battle(30, 30)
+	for x in range(2, 7):
+		b.map.set_wall_n(Vector2i(x, 12), TacMap.Cover.FULL)  # pocket floor, between the alien and the soldier
+	for y in range(5, 12):
+		b.map.set_wall_w(Vector2i(2, y), TacMap.Cover.FULL)
+		b.map.set_wall_w(Vector2i(7, y), TacMap.Cover.FULL)
+	var v := soldier(b, Vector2i(28, 28))
+	var a := soldier(b, Vector2i(4, 10), Unit.Side.ALIEN)
+	a.known[v.id] = Vector2i(4, 20)
+	b.side = Unit.Side.ALIEN
+	var ai = AI.new()
+	var start := a.pos
+	for turn in 3:
+		a.pips = 4
+		a.overwatch = 0
+		ai.take_turn(b)
+	check(a.pos != start, "a hunting alien doesn't stay put in a dead end")
+	check(a.pos.y >= 12 or a.pos.x < 2 or a.pos.x >= 7, "it walks out of the pocket, around the wall toward the soldier")
 
 
 func blank_battle(w: int = 12, h: int = 12):
