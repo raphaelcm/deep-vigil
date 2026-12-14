@@ -1,17 +1,19 @@
 extends Control
 ## The hidden-movement screen, in the simple tracker style the creator chose (docs/ART_DIRECTION.md;
 ## mockup A in art_lab/dread_tracker.tscn). The board goes away; a one-colour scope centred on the
-## squad sweeps round. Aliens that move while unseen show as soft blips where they stopped, give or
-## take a tile, lit when the sweep passes and fading until the next pass. One big number: metres to
+## squad sweeps round. Every living alien that has moved this alien turn, seen or unseen, shows as a
+## soft blip where it stopped, give or take a tile, lit when the sweep passes and fading until the next pass. One big number: metres to
 ## the nearest movement. A soft ping on every hit.
 ##
 ## Contract
 ## - Reads: the view's shown unit positions (view.shown), the battle's unit list, the view's camera
 ##   (so up on the scope is up on the screen) and its _tile_pos().
 ## - Writes: its own drawing, its own title label (the view pulses it), its own ping player.
+## - Called by: the view at the start of each alien turn (begin_alien_turn), so movement is counted
+##   from then, across every time the screen comes up and goes away during that turn.
 ## - Does NOT touch: sim state; when the screen shows (the view's hidden layer decides, in playback);
 ##   playback timing; view/sound.gd.
-## Senses movement only, like a motion tracker: an alien that stays still while unseen shows nothing.
+## Senses movement only, like a motion tracker: an alien that hasn't moved this turn shows nothing.
 
 const Unit = preload("res://sim/unit.gd")
 
@@ -23,7 +25,7 @@ const FADE_SEC := 1.6                # a blip's glow after the sweep passes
 
 var view
 var title: Label
-var _was_up := false
+var _started := false
 var _base := {}       # alien id -> shown tile when the screen came up
 var _contacts := {}   # alien id -> {at: Vector3, tile: Vector2i, pinged: float (secs, -1 = not yet)}
 var _sweep := -PI / 2.0
@@ -51,11 +53,9 @@ func _init(v) -> void:
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
-		_was_up = false
 		return
 	var now := Time.get_ticks_msec() / 1000.0
-	if not _was_up:
-		_was_up = true
+	if not _started:  # shown without a turn start (demos): count from now
 		_start()
 	_sense()
 	var before := _sweep
@@ -73,8 +73,13 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## The screen just came up: remember where every alien was, so only movement from here on shows.
+## An alien turn begins: remember where every alien is, so all movement from here on shows.
+func begin_alien_turn() -> void:
+	_start()
+
+
 func _start() -> void:
+	_started = true
 	_base.clear()
 	_contacts.clear()
 	_rng.seed = 7

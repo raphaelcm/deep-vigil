@@ -60,6 +60,7 @@ var _last_focused = null
 var sfx  # Sound node: synthesized effects played at world positions
 var hidden_layer: CanvasLayer  # "HIDDEN MOVEMENT" dread screen over the alien turn
 var hidden_label: Label
+var tracker  # view/look/tracker_screen.gd
 var hidden_since := -1.0  # time the dread screen went up, or -1 when it is down
 var alien_phase := false
 ## What the screen shows of each unit: id → {pos, hp, alive}. The battle resolves a whole command
@@ -295,7 +296,7 @@ func _build_hud() -> void:
 	hidden_layer.layer = 10
 	hidden_layer.visible = false
 	add_child(hidden_layer)
-	var tracker = TrackerScreen.new(self)  # the tracker scope: view/look/tracker_screen.gd
+	tracker = TrackerScreen.new(self)  # the tracker scope: view/look/tracker_screen.gd
 	hidden_layer.add_child(tracker)
 	hidden_label = tracker.title
 
@@ -1016,6 +1017,8 @@ func _play(events: Array) -> void:
 			"turn":
 				_log("— %s TURN %d —" % ["VIGIL" if e["side"] == Unit.Side.VIGIL else "ALIEN", e["turn"]])
 				alien_phase = e["side"] == Unit.Side.ALIEN
+				if alien_phase:
+					tracker.begin_alien_turn()
 				if not alien_phase:
 					await _hide_hidden()
 				# The dread screen comes up with the first thing the squad can't see, not before:
