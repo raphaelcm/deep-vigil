@@ -20,6 +20,7 @@ func take_turn(b) -> Array:
 		if not a.alive:
 			continue
 		b.perceive(a)
+		_forget_empty(b, a)
 		if a.kind == "rattler":
 			ev.append_array(_rattler(b, a))
 		else:
@@ -34,6 +35,7 @@ func _rattler(b, a: Unit) -> Array:
 	while a.alive and a.pips > 0 and b.winner == -1 and guard < 6:
 		guard += 1
 		b.perceive(a)
+		_forget_empty(b, a)
 		var seen: Array = b.seen_by(a)
 		var adj := seen.filter(func(v): return Los.dist(a.pos, v.pos) <= 1.5)
 		if not adj.is_empty():
@@ -139,6 +141,19 @@ func _wander(b, a: Unit) -> Array:
 		return []
 	options.sort()
 	return b.move(a, options[b.rng.randi_range(0, options.size() - 1)])
+
+
+## An alien that can see a spot where it last knew of a soldier, and finds nobody there, forgets it.
+## Without this it walks to the spot and waits there for good (creator playtest: the last alien
+## sat on overwatch, out of sight, for the rest of the mission).
+func _forget_empty(b, a: Unit) -> void:
+	for id in a.known.keys():
+		var p: Vector2i = a.known[id]
+		var there = b.units[id]
+		if there.alive and there.pos == p:
+			continue
+		if p == a.pos or b.can_see_from(a.pos, p, a.vision):
+			a.known.erase(id)
 
 
 func _nearest_known(a: Unit):

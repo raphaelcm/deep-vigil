@@ -30,6 +30,7 @@ func run(runner) -> void:
 	test_stray_destroys_terrain()
 	test_grenade()
 	test_melee_once()
+	test_alien_forgets_empty_spot()
 	test_mapgen_connected()
 	test_determinism()
 	test_full_games()
@@ -57,6 +58,19 @@ func soldier(b, pos: Vector2i, s: int = Unit.Side.VIGIL) -> Unit:
 	u.weapon = Battle.WEAPONS["rifle"] if s == Unit.Side.VIGIL else Battle.WEAPONS["biolauncher"]
 	u.pips = 4
 	return b.add_unit(u)
+
+
+## An alien that reaches (or sees) the spot where it last knew of a soldier, and finds it empty,
+## forgets it instead of waiting there on overwatch for the rest of the mission.
+func test_alien_forgets_empty_spot() -> void:
+	var b = blank_battle(30, 30)
+	var v := soldier(b, Vector2i(28, 28))
+	var a := soldier(b, Vector2i(3, 3), Unit.Side.ALIEN)
+	a.known[v.id] = Vector2i(5, 5)  # stale: the soldier left long ago
+	b.side = Unit.Side.ALIEN
+	AI.new().take_turn(b)
+	check(not a.known.has(v.id), "an alien forgets a remembered spot it can see is empty")
+	check(a.overwatch == 0, "with nothing known, it doesn't camp on overwatch")
 
 
 func blank_battle(w: int = 12, h: int = 12):
