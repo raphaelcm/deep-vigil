@@ -23,6 +23,7 @@ var grenades: int = 0
 var pips: int = 0
 var move_credit: float = 0.0  # tiles already paid for by a movement pip but not yet walked (this turn only)
 var overwatch: int = 0
+var crouched: bool = false  # Battle.crouch; moving stands the unit up
 var alive: bool = true
 var extracted: bool = false  # aboard the craft when it took off: alive and out (Battle.take_off)
 var left_behind: bool = false  # outside the craft when it took off: lost (alive is false)

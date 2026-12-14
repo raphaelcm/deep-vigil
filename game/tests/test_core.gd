@@ -32,6 +32,7 @@ func run(runner) -> void:
 	test_melee_once()
 	test_alien_forgets_empty_spot()
 	test_alien_leaves_dead_end()
+	test_crouch()
 	test_mapgen_connected()
 	test_determinism()
 	test_full_games()
@@ -96,6 +97,31 @@ func test_alien_leaves_dead_end() -> void:
 		ai.take_turn(b)
 	check(a.pos != start, "a hunting alien doesn't stay put in a dead end")
 	check(a.pos.y >= 12 or a.pos.x < 2 or a.pos.x >= 7, "it walks out of the pocket, around the wall toward the soldier")
+
+
+## Crouching (creator, 2026-12-13): a smaller target, more from cover (even half cover), steadier
+## aim, and a standing squadmate fires over a crouched one. It costs pips; moving stands you up.
+func test_crouch() -> void:
+	var b = blank_battle(20, 20)
+	b.map.set_wall_w(Vector2i(10, 5), TacMap.Cover.HALF)
+	var s := soldier(b, Vector2i(10, 5))
+	var a := soldier(b, Vector2i(4, 5), Unit.Side.ALIEN)
+	var open_before: int = b.hit_chance(a, s, "aimed")["total"]
+	var aim_before: int = b.hit_chance(s, a, "aimed")["total"]
+	var ev: Array = b.crouch(s)
+	check(not ev.is_empty() and s.crouched and s.pips == Unit.MAX_PIPS - Battle.CROUCH_COST, "crouch: costs its pips")
+	check(b.crouch(s).is_empty(), "crouch: can't crouch twice")
+	var hc: int = b.hit_chance(a, s, "aimed")["total"]
+	check(hc == open_before + Battle.CROUCH_SMALLER + Battle.CROUCH_COVER[1], "crouch: smaller target, more from half cover")
+	check(b.hit_chance(s, a, "aimed")["total"] == aim_before + Battle.CROUCH_AIM, "crouch: steadier aim")
+	# Shooting over: a standing soldier behind a crouched one isn't blocked by it.
+	var back := soldier(b, Vector2i(14, 5))
+	check(b.friendlies_in_fire_line(back, a.pos).is_empty(), "crouch: a standing soldier fires over a crouched squadmate")
+	s.crouched = false
+	check(b.friendlies_in_fire_line(back, a.pos).has(s), "crouch: a standing squadmate still blocks the line")
+	s.crouched = true
+	b.move(s, Vector2i(10, 7))
+	check(not s.crouched, "crouch: moving stands you up")
 
 
 func blank_battle(w: int = 12, h: int = 12):

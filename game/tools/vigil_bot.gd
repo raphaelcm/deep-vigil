@@ -79,6 +79,7 @@ func _act(b, u) -> void:
 				var t = _firing_position(b, u, maxi(1, u.pips - KEEP_FOR_SHOT))
 				if t != null and t != u.pos and not b.move(u, t).is_empty():
 					continue
+			_crouch_in_cover(b, u, seen)
 			b.set_overwatch(u)
 			break
 		if advanced:
@@ -92,6 +93,16 @@ func _act(b, u) -> void:
 				continue
 		b.set_overwatch(u)
 		break
+
+
+## Waiting on aliens it can't shoot: crouch first if it has cover against them and a pip to spare.
+func _crouch_in_cover(b, u, seen: Array) -> void:
+	if u.pips < 2 or u.crouched:
+		return
+	for a in seen:
+		if CoverCalc.cover_against(b.map, u.pos, a.pos)["cover"] != 0:
+			b.crouch(u)
+			return
 
 
 # ---------------------------------------------------------------- what the squad knows

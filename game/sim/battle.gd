@@ -20,6 +20,11 @@ const STRAY_SPREAD := 1.0       # a miss deviates up to this many tiles sideways
 const STRAY_OVERSHOOT := 8.0    # and flies this far past it
 const FIRE_LINE_RAYS := 9       # rays sampled across the spread when asking "who could a miss hit?"
 const STRAY_HIT_HALF := 0.5
+# Crouching (creator, 2026-12-13). Playtest numbers: first guesses, to be judged in play.
+const CROUCH_COST := 1                     # pips to crouch; standing up is part of moving
+const CROUCH_SMALLER := -10                # shooting at a crouched target
+const CROUCH_COVER := {1: -15, 2: -10}     # extra protection a crouched target gets from cover
+const CROUCH_AIM := 10                     # a crouched shooter's steadier aim
 
 const WEAPONS := {
 	"rifle": {"name": "VR-7 rifle", "dmg": [3, 5], "optimal": 10, "snap": -10, "aimed": 10, "noise": 12, "terrain": 4},
@@ -306,6 +311,12 @@ func hit_chance(shooter: Unit, target: Unit, mode: String = "aimed", reaction: b
 	var cov := CoverCalc.cover_against(map, target.pos, src)
 	if cov["cover"] != TacMap.Cover.NONE and not w.get("melee", false):
 		parts.append(["Full cover" if cov["cover"] == TacMap.Cover.FULL else "Half cover", COVER_PENALTY[cov["cover"]]])
+		if target.crouched:
+			parts.append(["Crouched in cover", CROUCH_COVER[cov["cover"]]])
+	if target.crouched and not w.get("melee", false):
+		parts.append(["Crouched target", CROUCH_SMALLER])
+	if shooter.crouched and not w.get("melee", false):
+		parts.append(["Crouched, steady aim", CROUCH_AIM])
 	if cov["flanked"] and not w.get("melee", false):
 		parts.append(["Flanked", FLANK_BONUS])
 	if reaction:
@@ -339,6 +350,7 @@ func move(u: Unit, dest: Vector2i) -> Array:
 	if pips_for_move(u, cost) > u.pips:
 		return ev
 	command_log.append(["move", u.id, dest])
+	u.crouched = false
 	var start := u.pos
 	var known_enemies := _enemies_known_to(u)
 	var was_revealed := u.side == Unit.Side.ALIEN and vigil_visible.has(u.pos)
@@ -513,6 +525,18 @@ func take_off() -> Array:
 		"recovered": _recovered()}, {"type": "game_over", "winner": winner, "outcome": outcome()}]
 
 
+## Crouches a unit in place for CROUCH_COST pips: a smaller target that gets more from cover, with
+## steadier aim, and a standing squadmate can shoot over it. Moving stands it up.
+func crouch(u: Unit) -> Array:
+	if not _can_act(u) or u.crouched or u.pips < CROUCH_COST:
+		return []
+	command_log.append(["crouch", u.id])
+	u.crouched = true
+	u.pips -= CROUCH_COST
+	u.move_credit = 0.0
+	return [{"type": "crouch", "unit": u.id}]
+
+
 func set_overwatch(u: Unit) -> Array:
 	if not _can_act(u) or u.pips <= 0 or u.is_melee():
 		return []
@@ -623,10 +647,16 @@ func fire_line_tiles(from: Vector2i, target: Vector2i) -> Dictionary:
 	return out
 
 
-## The shooter's own side standing where a miss at that tile could hit them.
+## The shooter's own side standing where a miss at that tile could hit them. A standing shooter
+## fires over crouched squadmates.
 func friendlies_in_fire_line(shooter: Unit, target: Vector2i) -> Array:
 	var tiles := fire_line_tiles(shooter.pos, target)
-	return units.filter(func(f): return f.on_map() and f != shooter and f.side == shooter.side and tiles.has(f.pos))
+	return units.filter(func(f): return f.on_map() and f != shooter and f.side == shooter.side and tiles.has(f.pos) and not _fires_over(shooter, f))
+
+
+## A standing shooter's shots pass over a crouched unit of its own side.
+func _fires_over(shooter: Unit, other: Unit) -> bool:
+	return other.crouched and not shooter.crouched and other.side == shooter.side
 
 
 ## Units on overwatch that would react to this mover. Vigil soldiers practise fire discipline:
@@ -700,7 +730,7 @@ func _stray(u: Unit, target: Unit, shot: Dictionary) -> Array:
 				ev.append(_terrain_obj(t, u.weapon["terrain"]))
 				return ev
 			var other := unit_at(t)
-			if other != null and other != u and other != target and rng.randf() < STRAY_HIT_UNIT:
+			if other != null and other != u and other != target and not _fires_over(u, other) and rng.randf() < STRAY_HIT_UNIT:
 				shot["impact"] = Los.center(t)
 				ev.append({"type": "stray_hit", "unit": other.id})
 				ev.append_array(_damage(other, rng.randi_range(u.weapon["dmg"][0], u.weapon["dmg"][1]), u))

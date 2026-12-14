@@ -140,6 +140,8 @@ static func apply(b, cmd: Array) -> String:
 			b.grenade(b.units[cmd[1]], cmd[2])
 		"overwatch":
 			b.set_overwatch(b.units[cmd[1]])
+		"crouch":
+			b.crouch(b.units[cmd[1]])
 		"take_off":
 			b.take_off()
 		"end_turn":

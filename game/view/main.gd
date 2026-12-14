@@ -288,7 +288,7 @@ func _build_hud() -> void:
 	hud_hover = _hud_label(layer, Vector2(1180, 60), 16)
 	hud_log = _hud_label(layer, Vector2(1180, 560), 14)
 	hud_help = _hud_label(layer, Vector2(16, 866), 14)
-	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   X: take off (dropship)   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
+	hud_help.text = "Click: select / move / shoot   1/2: snap/aimed   G: grenade   O: overwatch   C: crouch   X: take off (dropship)   Tab: next   Space: end turn   ·   Camera: two-finger swipe or right-drag to pan, pinch or wheel to zoom, Q/E rotate, WASD or screen edge"
 	hud_banner = _hud_label(layer, Vector2(560, 120), 40)
 	hud_banner.add_theme_color_override("font_color", C_WARN)
 	# Dread screen: covers the board while aliens act unseen, with the tracker scope.
@@ -353,11 +353,14 @@ func _refresh_units() -> void:
 			continue
 		node.visible = u.side == Unit.Side.VIGIL or battle.vigil_visible.has(sp)
 		node.position = _tile_pos(sp)
+		node.scale = Vector3(1.0, 0.62 if u.crouched else 1.0, 1.0)  # crouched: lower, a smaller target
 		var pips := ""
 		if u.side == Unit.Side.VIGIL:
 			pips = " " + "●".repeat(u.pips) + "○".repeat(Unit.MAX_PIPS - u.pips)
 			if u.overwatch > 0:
 				pips += " OW%d" % u.overwatch
+			if u.crouched:
+				pips += " ⌄"
 			var seen_n: int = battle.enemies_in_sight(u).size()
 			if seen_n > 0:
 				pips += "  ◉%d" % seen_n
@@ -457,6 +460,10 @@ func _refresh_hud() -> void:
 			lines.append("  + %.1f tiles of movement already paid for (green tiles; lost on overwatch or end of turn)" % u.move_credit)
 		lines.append("  Spend in any mix:  move %.1f tiles per pip  ·  snap shot 1  ·  aimed shot 2  ·  grenade 1" % u.mobility)
 		lines.append("  Overwatch (O) saves every pip left as a reaction shot.")
+		if u.crouched:
+			lines.append("  CROUCHED: harder to hit, more from cover, steadier aim. Squadmates fire over you. Moving stands you up.")
+		else:
+			lines.append("  Crouch (C) for %d pip: harder to hit, more from cover, steadier aim. Moving stands you up." % Battle.CROUCH_COST)
 		if battle.is_aboard(u):
 			lines.append("  Aboard the dropship. X: take off and end the mission (anyone outside is left behind).")
 		lines.append("Weapon: %s   Click-to-shoot mode: %s (%d pip%s)%s" % [u.weapon["name"], shot_mode.to_upper(), Battle.shot_cost(shot_mode),
@@ -669,6 +676,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			KEY_O:
 				_do(battle.set_overwatch(selected) if selected != null else [])
+			KEY_C:
+				_do(battle.crouch(selected) if selected != null else [])
 			KEY_TAB:
 				_select_next()
 				aim_target = null
@@ -1014,6 +1023,8 @@ func _play(events: Array) -> void:
 				_log("%s throws a grenade." % _name_of(e["unit"]))
 				sfx.play("explosion", _tile_pos(e["tile"]) + Vector3(0, 0.5, 0), 0.0, 0.05)
 				await _explosion(e["tile"], e["radius"])
+			"crouch":
+				_log("%s crouches." % _name_of(e["unit"]))
 			"overwatch":
 				if _shown(e["unit"]):
 					_log("%s on overwatch (%d shots)." % [_name_of(e["unit"]), e["shots"]])
