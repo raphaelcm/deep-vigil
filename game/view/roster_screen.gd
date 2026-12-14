@@ -57,7 +57,7 @@ func _rebuild() -> void:
 			var warn := Ui.card(page, Ui.C_BAD, Ui.C_CARD_HOT)
 			warn.add_child(Ui.label("THE DESCENT IS ONE SHOT. If this squad does not come back, the campaign is lost. Take your best.", 17, Ui.C_BAD, true))
 		else:
-			page.add_child(Ui.label("Up to %d soldiers. Wounded and exhausted soldiers cannot fly. Soldiers always deploy at full health." % Roster.MAX_SQUAD, 15, Ui.C_DIM))
+			page.add_child(Ui.label("Click soldiers to add them to the squad, up to %d. Wounded and exhausted soldiers can't fly." % Roster.MAX_SQUAD, 15, Ui.C_DIM))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -71,44 +71,87 @@ func _rebuild() -> void:
 	_memorial(body)
 
 
+const COLS := [["", 36], ["Soldier", 190], ["Class", 140], ["Rank (XP)", 170], ["Aim", 60], ["HP", 54],
+	["Move", 70], ["React", 76], ["Missions", 96], ["Kills", 64], ["Status", 170]]
+const C_ROW_PICKED := Color(0.85, 0.62, 0.25, 0.22)
+const C_ROW_HOVER := Color(1, 1, 1, 0.06)
+
+
+## One soldier per row. When picking, clicking anywhere on a row adds or removes that soldier.
 func _table(parent: Control, picking: bool) -> void:
 	var box := Ui.card(parent)
-	var grid := GridContainer.new()
-	var heads := ["Soldier", "Class", "Rank (XP)", "Aim", "HP", "Move", "React", "Missions", "Kills", "Status"]
-	if picking:
-		heads.insert(0, "")
-	grid.columns = heads.size()
-	grid.add_theme_constant_override("h_separation", 26)
-	grid.add_theme_constant_override("v_separation", 8)
-	box.add_child(grid)
-	for h in heads:
-		grid.add_child(Ui.label(h.to_upper(), 12, Ui.C_DIM))
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 2)
+	box.add_child(rows)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 0)
+	rows.add_child(head)
+	for c in COLS:
+		if c[0] == "" and not picking:
+			continue
+		var h := Ui.label(String(c[0]).to_upper(), 12, Ui.C_DIM)
+		h.custom_minimum_size = Vector2(c[1], 0)
+		head.add_child(h)
 	var soldiers: Array = flow.roster.active()
 	for s in soldiers:
 		var fit: bool = flow.roster.can_deploy(s)
 		var tone: Color = Ui.C_TEXT if fit else Ui.C_DIM
-		if picking:
-			var cb := CheckBox.new()
-			cb.disabled = not fit
-			cb.button_pressed = picked.has(int(s["id"]))
-			cb.name = "Pick%d" % int(s["id"])
-			var sid: int = int(s["id"])
-			cb.toggled.connect(func(on): _toggle(sid, on, cb))
-			grid.add_child(cb)
-		grid.add_child(Ui.label(Flow.call_name(s), 17, tone))
-		grid.add_child(Ui.label(s["class"], 15, tone))
+		var sid: int = int(s["id"])
+		var row := PanelContainer.new()
+		row.name = "Pick%d" % sid
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		sb.set_corner_radius_all(3)
+		row.add_theme_stylebox_override("panel", sb)
+		rows.add_child(row)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 0)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(line)
+		var cells: Array = []
 		var rank: int = int(s["rank"])
 		var xp_text := "%s (%d" % [Roster.RANKS[rank], int(s["xp"])]
 		xp_text += ("/%d)" % Roster.RANK_XP[rank + 1]) if rank + 1 < Roster.RANKS.size() else ")"
-		grid.add_child(Ui.label(xp_text, 15, tone))
-		grid.add_child(Ui.label(str(int(s["aim"])), 15, tone))
-		grid.add_child(Ui.label(str(int(s["max_hp"])), 15, tone))
-		grid.add_child(Ui.label("%.1f" % float(s["mobility"]), 15, tone))
-		grid.add_child(Ui.label(str(int(s["reactions"])), 15, tone))
-		grid.add_child(Ui.label(str(int(s["missions"])), 15, tone))
-		grid.add_child(Ui.label(str(int(s["kills"])), 15, tone))
 		var st := _status(s)
-		grid.add_child(Ui.label(st[0], 15, st[1]))
+		var mark := Ui.label("", 17, Ui.C_EDGE)
+		if picking:
+			cells.append(mark)
+		cells.append(Ui.label(Flow.call_name(s), 17, tone))
+		cells.append(Ui.label(s["class"], 15, tone))
+		cells.append(Ui.label(xp_text, 15, tone))
+		cells.append(Ui.label(str(int(s["aim"])), 15, tone))
+		cells.append(Ui.label(str(int(s["max_hp"])), 15, tone))
+		cells.append(Ui.label("%.1f" % float(s["mobility"]), 15, tone))
+		cells.append(Ui.label(str(int(s["reactions"])), 15, tone))
+		cells.append(Ui.label(str(int(s["missions"])), 15, tone))
+		cells.append(Ui.label(str(int(s["kills"])), 15, tone))
+		cells.append(Ui.label(st[0], 15, st[1]))
+		var widths: Array = COLS.filter(func(c): return picking or c[0] != "")
+		for k in cells.size():
+			var cell: Label = cells[k]
+			cell.custom_minimum_size = Vector2(widths[k][1], 0)
+			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line.add_child(cell)
+		if not picking:
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			continue
+		var paint := func(hover: bool) -> void:
+			var on: bool = picked.has(sid)
+			mark.text = "✓" if on else ""
+			sb.bg_color = C_ROW_PICKED if on else (C_ROW_HOVER if hover and fit else Color(0, 0, 0, 0))
+		paint.call(false)
+		if not fit:
+			row.tooltip_text = "Can't fly: %s" % st[0]
+			continue
+		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		row.mouse_entered.connect(func(): paint.call(true))
+		row.mouse_exited.connect(func(): paint.call(false))
+		row.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				_toggle(sid)
+				paint.call(true))
 	if soldiers.is_empty():
 		box.add_child(Ui.label("Nobody left. Recruit from the strategy screen.", 16, Ui.C_BAD))
 
@@ -148,14 +191,12 @@ func _memorial(parent: Control) -> void:
 			(", alongside " + ", ".join(mates)) if not mates.is_empty() else ""], 15, Ui.C_DIM))
 
 
-func _toggle(id: int, on: bool, cb: CheckBox) -> void:
-	if on and not picked.has(id):
-		if picked.size() >= Roster.MAX_SQUAD:
-			cb.set_pressed_no_signal(false)
-			return
-		picked.append(id)
-	elif not on:
+## Adds the soldier to the squad, or takes them off it. A full squad takes nobody new.
+func _toggle(id: int) -> void:
+	if picked.has(id):
 		picked.erase(id)
+	elif picked.size() < Roster.MAX_SQUAD:
+		picked.append(id)
 	_update_launch()
 
 
