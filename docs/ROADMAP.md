@@ -207,5 +207,7 @@ Polish items noticed in play. Batched, not single-threaded.
   - No outside playtesters yet: build much more first.
 - Tone and how far the horror goes, within SPEC §3.4.
 - Difficulty targets. **Creator direction 2026-12-13, in their words:** "The fun is in the balance. There needs to be real risk. And rookies will run more risk than experienced soldiers. It shouldn't be common for all rookies to die. Nor should it be common for no rookies to die." Exact numbers are still the creator's call, from balance data.
+  - **Creator, 2026-12-13, on how difficulty grows:** "Quantity of aliens is ONE lever for difficulty, not the only one." Missions with the same number of aliens can get harder by mixing in more challenging breeds. Down the road, maybe "veteran" and "elite" versions of each breed. Every mission should threaten soldiers, veterans included. Priority against other work: next iteration, not decided yet.
+  - "Tier" is an internal label (from W-Strategy). It was never meant for players, and the strategy screen still shows it. Players should judge the danger from what Vigil knows, in story terms.
 - What gets cut when something is late or not fun.
 - Whether a milestone's exit criterion was met.
