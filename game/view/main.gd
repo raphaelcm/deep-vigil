@@ -684,6 +684,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				grenade_mode = false
 				takeoff_armed = false
+		_refresh_units()  # the selection ring and camera follow the selected soldier
 		_refresh_overlay()
 		_refresh_hud()
 
