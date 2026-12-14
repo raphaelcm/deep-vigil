@@ -223,11 +223,11 @@ func _build_map() -> void:
 			var t := Vector2i(x, y)
 			var i := m.idx(t)
 			if m.wall_n[i] != 0:
-				_add_wall(t, "n", m.wall_n[i])
+				_add_wall(t, "n", m.wall_n[i], m.wall_n_mat[i])
 			if m.wall_w[i] != 0:
-				_add_wall(t, "w", m.wall_w[i])
+				_add_wall(t, "w", m.wall_w[i], m.wall_w_mat[i])
 			if m.obj[i] != 0:
-				_add_obj(t, m.obj[i])
+				_add_obj(t, m.obj[i], m.obj_mat[i])
 
 	select_ring = MeshInstance3D.new()
 	var ring := TorusMesh.new()
@@ -242,12 +242,12 @@ func _wall_key(t: Vector2i, s: String) -> String:
 	return "%d,%d,%s" % [t.x, t.y, s]
 
 
-func _add_wall(t: Vector2i, s: String, kind: int) -> void:
-	wall_nodes[_wall_key(t, s)] = look.make_wall(t, s, kind)
+func _add_wall(t: Vector2i, s: String, kind: int, mat: int) -> void:
+	wall_nodes[_wall_key(t, s)] = look.make_wall(t, s, kind, mat)
 
 
-func _add_obj(t: Vector2i, kind: int) -> void:
-	obj_nodes[t] = look.make_obj(t, kind)
+func _add_obj(t: Vector2i, kind: int, mat: int) -> void:
+	obj_nodes[t] = look.make_obj(t, kind, mat)
 
 
 func _build_units() -> void:
@@ -1012,6 +1012,8 @@ func _play(events: Array) -> void:
 					wall_nodes[key].queue_free()
 					wall_nodes.erase(key)
 					_log("Cover destroyed.")
+				elif wall_nodes.has(key):
+					look.show_damage(wall_nodes[key], e["health"])
 			"obj_hit":
 				if e["destroyed"]:
 					sfx.play("crumble", _tile_pos(e["tile"]) + Vector3(0, 0.4, 0))
@@ -1019,6 +1021,8 @@ func _play(events: Array) -> void:
 					obj_nodes[e["tile"]].queue_free()
 					obj_nodes.erase(e["tile"])
 					_log("Cover destroyed.")
+				elif obj_nodes.has(e["tile"]):
+					look.show_damage(obj_nodes[e["tile"]], e["health"])
 			"grenade":
 				_log("%s throws a grenade." % _name_of(e["unit"]))
 				sfx.play("explosion", _tile_pos(e["tile"]) + Vector3(0, 0.5, 0), 0.0, 0.05)

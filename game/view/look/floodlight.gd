@@ -12,7 +12,8 @@ extends Node3D
 ## - Does NOT touch: sim state; the camera; the gameplay overlays (move bands, path, rings, labels,
 ##   tracers, beams: main.gd's, unshaded, so light never changes them); the HUD; event playback and
 ##   its timing; sound. The view may free a wall or object node this module made (cover destroyed):
-##   that is expected, and this module checks such a node before every use.
+##   that is expected, and this module checks such a node before every use. The view reports damage
+##   to a wall or object node (show_damage) so cover looks damaged before it gives way.
 ##
 ## Readability rules (they win every conflict with mood):
 ## 1. Fog of war is a material state, never a lighting accident. Visible tiles are lit; remembered
@@ -46,6 +47,19 @@ const PALETTE := {
 	"low": Color(0.40, 0.40, 0.31),
 	"crate": Color(0.34, 0.38, 0.19),
 	"container": Color(0.21, 0.29, 0.21),
+	# Materials (sim/tac_map.gd Mat): what a wall is made of should read at a glance.
+	"wall_wood": Color(0.36, 0.27, 0.18),
+	"wall_brick": Color(0.40, 0.26, 0.22),
+	"wall_concrete": Color(0.38, 0.39, 0.38),
+	"wall_metal": Color(0.27, 0.31, 0.33),
+	"low_wood": Color(0.42, 0.31, 0.19),
+	"low_brick": Color(0.44, 0.29, 0.24),
+	"low_concrete": Color(0.42, 0.42, 0.38),
+	"low_metal": Color(0.30, 0.34, 0.35),
+	"glass": Color(0.42, 0.55, 0.60),
+	"crate_metal": Color(0.26, 0.31, 0.30),
+	"container_wood": Color(0.36, 0.27, 0.18),
+	"rubble": Color(0.30, 0.29, 0.27),
 	"soldier": Color(0.48, 0.56, 0.27),
 	"alien": Color(0.025, 0.022, 0.03),
 }
@@ -210,7 +224,9 @@ func _build_mist() -> void:
 
 
 ## A wall on edge s ("n" or "w") of tile t. Returns its node; the view may free it later.
-func make_wall(t: Vector2i, s: String, kind: int) -> Node3D:
+func make_wall(t: Vector2i, s: String, kind: int, mat: int = TacMap.Mat.DEFAULT) -> Node3D:
+	mat = TacMap.resolve_mat(mat, kind, true)
+	var mname: String = TacMap.MATERIALS[mat]["name"]
 	var n := s == "n"
 	var full := kind == TacMap.Cover.FULL
 	var h := WALL_H_FULL if full else WALL_H_HALF
@@ -221,11 +237,15 @@ func make_wall(t: Vector2i, s: String, kind: int) -> Node3D:
 	add_child(root)
 	var parts: Array = []
 	if full:
-		parts.append(_part(root, Vector3(1.0, h, 0.14), Vector3(0, h / 2.0, 0), "wall"))
+		parts.append(_part(root, Vector3(1.0, h, 0.14), Vector3(0, h / 2.0, 0), "glass" if mat == TacMap.Mat.GLASS else "wall_" + mname))
 		parts.append(_part(root, Vector3(1.0, 0.1, 0.22), Vector3(0, h, 0), "trim"))
 		parts.append(_part(root, Vector3(1.0, 0.16, 0.2), Vector3(0, 0.08, 0), "trim"))
 	else:
-		parts.append(_part(root, Vector3(1.0, h, 0.18), Vector3(0, h / 2.0, 0), "low"))
+		if mat == TacMap.Mat.GLASS:  # a window: a low sill with glass above it
+			parts.append(_part(root, Vector3(1.0, h, 0.18), Vector3(0, h / 2.0, 0), "low_concrete"))
+			parts.append(_part(root, Vector3(0.9, 0.7, 0.05), Vector3(0, h + 0.38, 0), "glass"))
+		else:
+			parts.append(_part(root, Vector3(1.0, h, 0.18), Vector3(0, h / 2.0, 0), "low_" + mname))
 		parts.append(_part(root, Vector3(1.0, 0.07, 0.24), Vector3(0, h, 0), "hazard"))
 	var other := t + (Vector2i(0, -1) if n else Vector2i(-1, 0))
 	_props.append({"node": root, "parts": parts, "tiles": [t, other], "state": -1})
@@ -233,23 +253,49 @@ func make_wall(t: Vector2i, s: String, kind: int) -> Node3D:
 
 
 ## A tile object (crate = half cover, container = full cover). Returns its node; the view may free it.
-func make_obj(t: Vector2i, kind: int) -> Node3D:
+func make_obj(t: Vector2i, kind: int, mat: int = TacMap.Mat.DEFAULT) -> Node3D:
+	mat = TacMap.resolve_mat(mat, kind, false)
 	var root := Node3D.new()
 	root.position = Vector3(t.x + 0.5, 0, t.y + 0.5)
 	add_child(root)
 	var parts: Array = []
 	if kind == TacMap.Cover.FULL:
-		parts.append(_part(root, Vector3(0.96, 1.4, 0.96), Vector3(0, 0.7, 0), "container"))
+		parts.append(_part(root, Vector3(0.96, 1.4, 0.96), Vector3(0, 0.7, 0), "container" if mat == TacMap.Mat.METAL else "container_wood"))
 		for i in range(3):
 			parts.append(_part(root, Vector3(0.06, 1.36, 1.0), Vector3(-0.32 + i * 0.32, 0.7, 0), "trim"))
 		parts.append(_part(root, Vector3(1.0, 0.06, 1.0), Vector3(0, 1.4, 0), "trim"))
 	else:
 		var yaw := (_hash01(t) - 0.5) * 16.0
-		parts.append(_part(root, Vector3(0.74, 0.6, 0.74), Vector3(0, 0.3, 0), "crate", yaw))
+		parts.append(_part(root, Vector3(0.74, 0.6, 0.74), Vector3(0, 0.3, 0), "crate" if mat == TacMap.Mat.WOOD else "crate_metal", yaw))
 		parts.append(_part(root, Vector3(0.78, 0.07, 0.78), Vector3(0, 0.6, 0), "hazard", yaw))
 		parts.append(_part(root, Vector3(0.78, 0.07, 0.78), Vector3(0, 0.04, 0), "trim", yaw))
 	_props.append({"node": root, "parts": parts, "tiles": [t], "state": -1})
 	return root
+
+
+## Cover shows its damage before it gives way: at two thirds left it is chipped (lower, leaning,
+## rubble at its foot); at one third it is badly broken. `health` is what's left, 0..1.
+func show_damage(node: Node3D, health: float) -> void:
+	if not is_instance_valid(node):
+		return
+	var stage := 0 if health > 0.66 else (1 if health > 0.33 else 2)
+	for p in _props:
+		if p["node"] != node:
+			continue
+		var was: int = p.get("damage", 0)
+		if stage <= was:
+			return
+		p["damage"] = stage
+		var lean := (_hash01(Vector2i(int(node.position.x * 7.0), int(node.position.z * 13.0))) - 0.5) * 2.0
+		node.scale.y = [1.0, 0.82, 0.6][stage]
+		node.rotation_degrees.z = lean * [0.0, 4.0, 9.0][stage]
+		for i in range(stage * 3 - (3 if stage == 2 and was == 1 else 0)):
+			var off := Vector3(-0.4 + 0.27 * (i % 4) + lean * 0.05, 0.05, (0.18 if i % 2 == 0 else -0.18))
+			var part := _part(node, Vector3(0.16 + 0.05 * (i % 3), 0.1, 0.14), off, "rubble", lean * 40.0 * i)
+			if p["state"] != -1:
+				(part[0] as MeshInstance3D).material_override = _mat("rubble", p["state"] == Fog.REMEMBERED)
+			p["parts"].append(part)
+		return
 
 
 func _part(parent: Node3D, size: Vector3, pos: Vector3, role: String, yaw := 0.0) -> Array:

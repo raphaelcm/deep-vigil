@@ -7,11 +7,19 @@ extends RefCounted
 ## wall_w[t] is the wall on the WEST edge of tile t (between t and t + (-1,0)).
 
 enum Cover { NONE = 0, HALF = 1, FULL = 2 }
+## What a wall or object is made of (creator, 2026-12-13: a wooden fence and a concrete wall
+## shouldn't behave the same). DEFAULT means "what this kind of cover was before materials".
+enum Mat { DEFAULT = 0, WOOD = 1, GLASS = 2, BRICK = 3, CONCRETE = 4, METAL = 5 }
 
-const HP_LOW_WALL := 10
-const HP_FULL_WALL := 20
-const HP_CRATE := 8
-const HP_CONTAINER := 25
+## Per material: hit points as half / full cover, and how much of a bullet's or a blast's terrain
+## damage gets through. Playtest numbers: first guesses, to be judged in play.
+const MATERIALS := {
+	Mat.WOOD: {"name": "wood", "hp": [6, 12], "bullet": 1.0, "blast": 1.5},
+	Mat.GLASS: {"name": "glass", "hp": [2, 3], "bullet": 1.0, "blast": 1.0},
+	Mat.BRICK: {"name": "brick", "hp": [10, 20], "bullet": 0.75, "blast": 1.0},
+	Mat.CONCRETE: {"name": "concrete", "hp": [16, 30], "bullet": 0.5, "blast": 1.0},
+	Mat.METAL: {"name": "metal", "hp": [10, 25], "bullet": 0.5, "blast": 0.75},
+}
 
 var width: int
 var height: int
@@ -21,6 +29,9 @@ var wall_w: PackedByteArray
 var wall_w_hp: PackedInt32Array
 var obj: PackedByteArray
 var obj_hp: PackedInt32Array
+var wall_n_mat: PackedByteArray
+var wall_w_mat: PackedByteArray
+var obj_mat: PackedByteArray
 ## Bumped whenever geometry changes, so callers can invalidate derived caches (LOS).
 var revision: int = 0
 
@@ -35,6 +46,9 @@ func _init(w: int, h: int) -> void:
 	wall_w_hp.resize(n)
 	obj.resize(n)
 	obj_hp.resize(n)
+	wall_n_mat.resize(n)
+	wall_w_mat.resize(n)
+	obj_mat.resize(n)
 
 
 func idx(t: Vector2i) -> int:
@@ -45,28 +59,70 @@ func in_bounds(t: Vector2i) -> bool:
 	return t.x >= 0 and t.y >= 0 and t.x < width and t.y < height
 
 
-static func cover_hp(kind: int, is_wall: bool) -> int:
+## The material a DEFAULT resolves to: walls are brick; crates wood; containers metal.
+static func resolve_mat(mat: int, kind: int, is_wall: bool) -> int:
+	if mat != Mat.DEFAULT:
+		return mat
 	if is_wall:
-		return HP_FULL_WALL if kind == Cover.FULL else HP_LOW_WALL
-	return HP_CONTAINER if kind == Cover.FULL else HP_CRATE
+		return Mat.BRICK
+	return Mat.METAL if kind == Cover.FULL else Mat.WOOD
 
 
-func set_wall_n(t: Vector2i, kind: int) -> void:
+static func cover_hp(kind: int, is_wall: bool, mat: int = Mat.DEFAULT) -> int:
+	if kind == Cover.NONE:
+		return 0
+	return MATERIALS[resolve_mat(mat, kind, is_wall)]["hp"][1 if kind == Cover.FULL else 0]
+
+
+func set_wall_n(t: Vector2i, kind: int, mat: int = Mat.DEFAULT) -> void:
 	revision += 1
+	var m := resolve_mat(mat, kind, true)
 	wall_n[idx(t)] = kind
-	wall_n_hp[idx(t)] = cover_hp(kind, true) if kind != Cover.NONE else 0
+	wall_n_mat[idx(t)] = m
+	wall_n_hp[idx(t)] = cover_hp(kind, true, m)
 
 
-func set_wall_w(t: Vector2i, kind: int) -> void:
+func set_wall_w(t: Vector2i, kind: int, mat: int = Mat.DEFAULT) -> void:
 	revision += 1
+	var m := resolve_mat(mat, kind, true)
 	wall_w[idx(t)] = kind
-	wall_w_hp[idx(t)] = cover_hp(kind, true) if kind != Cover.NONE else 0
+	wall_w_mat[idx(t)] = m
+	wall_w_hp[idx(t)] = cover_hp(kind, true, m)
 
 
-func set_obj(t: Vector2i, kind: int) -> void:
+func set_obj(t: Vector2i, kind: int, mat: int = Mat.DEFAULT) -> void:
 	revision += 1
+	var m := resolve_mat(mat, kind, false)
 	obj[idx(t)] = kind
-	obj_hp[idx(t)] = cover_hp(kind, false) if kind != Cover.NONE else 0
+	obj_mat[idx(t)] = m
+	obj_hp[idx(t)] = cover_hp(kind, false, m)
+
+
+func edge_mat(tile: Vector2i, side: String) -> int:
+	return wall_n_mat[idx(tile)] if side == "n" else wall_w_mat[idx(tile)]
+
+
+## How much of the edge's wall is left, 0..1 (0 when there is none).
+func edge_health(tile: Vector2i, side: String) -> float:
+	var i := idx(tile)
+	var kind: int = wall_n[i] if side == "n" else wall_w[i]
+	var hp: int = wall_n_hp[i] if side == "n" else wall_w_hp[i]
+	var full := cover_hp(kind, true, edge_mat(tile, side))
+	return float(hp) / full if full > 0 else 0.0
+
+
+## How much of the tile's object is left, 0..1 (0 when there is none).
+func obj_health(t: Vector2i) -> float:
+	var full := cover_hp(obj[idx(t)], false, obj_mat[idx(t)])
+	return float(obj_hp[idx(t)]) / full if full > 0 else 0.0
+
+
+## Terrain damage after the material: bullets do less to hard materials, blasts more to wood.
+static func material_damage(mat: int, amount: int, blast: bool) -> int:
+	if amount <= 0:
+		return 0
+	var f: float = MATERIALS[mat]["blast" if blast else "bullet"]
+	return maxi(1, int(round(amount * f)))
 
 
 func obj_at(t: Vector2i) -> int:
@@ -108,9 +164,10 @@ func walkable(t: Vector2i) -> bool:
 	return in_bounds(t) and obj[idx(t)] == Cover.NONE
 
 
-## Damage the wall on an edge. Returns true if it was destroyed.
-func damage_edge(tile: Vector2i, side: String, amount: int) -> bool:
+## Damage the wall on an edge (after its material). Returns true if it was destroyed.
+func damage_edge(tile: Vector2i, side: String, amount: int, blast: bool = false) -> bool:
 	var i := idx(tile)
+	amount = material_damage(edge_mat(tile, side), amount, blast)
 	if side == "n":
 		if wall_n[i] == Cover.NONE:
 			return false
@@ -132,12 +189,12 @@ func damage_edge(tile: Vector2i, side: String, amount: int) -> bool:
 	return false
 
 
-## Damage the object on a tile. Returns true if it was destroyed.
-func damage_obj(t: Vector2i, amount: int) -> bool:
+## Damage the object on a tile (after its material). Returns true if it was destroyed.
+func damage_obj(t: Vector2i, amount: int, blast: bool = false) -> bool:
 	var i := idx(t)
 	if obj[i] == Cover.NONE:
 		return false
-	obj_hp[i] -= amount
+	obj_hp[i] -= material_damage(obj_mat[i], amount, blast)
 	if obj_hp[i] <= 0:
 		obj[i] = Cover.NONE
 		obj_hp[i] = 0

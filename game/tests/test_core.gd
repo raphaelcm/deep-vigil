@@ -33,6 +33,7 @@ func run(runner) -> void:
 	test_alien_forgets_empty_spot()
 	test_alien_leaves_dead_end()
 	test_crouch()
+	test_materials()
 	test_mapgen_connected()
 	test_determinism()
 	test_full_games()
@@ -122,6 +123,36 @@ func test_crouch() -> void:
 	s.crouched = true
 	b.move(s, Vector2i(10, 7))
 	check(not s.crouched, "crouch: moving stands you up")
+
+
+## Materials (creator, 2026-12-13): a wooden fence and a concrete wall don't behave the same, and
+## cover shows its damage (health below 1) before it gives way.
+func test_materials() -> void:
+	var m := TacMap.new(6, 6)
+	m.set_wall_n(Vector2i(1, 1), TacMap.Cover.HALF, TacMap.Mat.WOOD)
+	m.set_wall_n(Vector2i(2, 1), TacMap.Cover.HALF, TacMap.Mat.CONCRETE)
+	var wood_hits := 0
+	while m.wall_n[m.idx(Vector2i(1, 1))] != TacMap.Cover.NONE and wood_hits < 99:
+		m.damage_edge(Vector2i(1, 1), "n", 4)
+		wood_hits += 1
+	var conc_hits := 0
+	while m.wall_n[m.idx(Vector2i(2, 1))] != TacMap.Cover.NONE and conc_hits < 99:
+		m.damage_edge(Vector2i(2, 1), "n", 4)
+		conc_hits += 1
+	check(wood_hits * 3 <= conc_hits, "materials: rifle fire breaks a wooden fence far sooner than a concrete barrier (%d vs %d hits)" % [wood_hits, conc_hits])
+	m.set_obj(Vector2i(3, 3), TacMap.Cover.HALF, TacMap.Mat.WOOD)
+	m.damage_obj(Vector2i(3, 3), 2)
+	var h := m.obj_health(Vector2i(3, 3))
+	check(h > 0.0 and h < 1.0, "materials: damaged cover reports what's left")
+	check(TacMap.material_damage(TacMap.Mat.WOOD, 12, true) > TacMap.material_damage(TacMap.Mat.WOOD, 12, false), "materials: blasts hurt wood more than bullets")
+	var gen: Dictionary = MapGen.generate(11)
+	var mats := {}
+	var gm: TacMap = gen["map"]
+	for i in gm.width * gm.height:
+		if gm.wall_n[i] != 0: mats[gm.wall_n_mat[i]] = true
+		if gm.wall_w[i] != 0: mats[gm.wall_w_mat[i]] = true
+		if gm.obj[i] != 0: mats[gm.obj_mat[i]] = true
+	check(mats.size() >= 4 and not mats.has(TacMap.Mat.DEFAULT), "materials: generated maps mix materials (%s)" % str(mats.keys()))
 
 
 func blank_battle(w: int = 12, h: int = 12):

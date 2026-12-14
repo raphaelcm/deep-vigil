@@ -20,6 +20,8 @@ static func _try(seed: int, w: int, h: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var map := TacMap.new(w, h)
+	var mrng := RandomNumberGenerator.new()  # materials only: its own stream, so layouts don't change
+	mrng.seed = seed * 31 + 17
 	var reserved := {}  # tiles inside or next to buildings: keep clutter out
 	var buildings: Array = []
 
@@ -39,7 +41,7 @@ static func _try(seed: int, w: int, h: int) -> Dictionary:
 		if not ok:
 			continue
 		buildings.append(rect)
-		_build(map, rng, rect)
+		_build(map, rng, rect, TacMap.Mat.CONCRETE if mrng.randf() < 0.4 else TacMap.Mat.BRICK)
 		for y in range(y0 - 1, y0 + bh + 1):
 			for x in range(x0 - 1, x0 + bw + 1):
 				reserved[Vector2i(x, y)] = true
@@ -49,27 +51,28 @@ static func _try(seed: int, w: int, h: int) -> Dictionary:
 		var horizontal := rng.randf() < 0.5
 		var length := rng.randi_range(2, 4)
 		var t := Vector2i(rng.randi_range(1, w - 5), rng.randi_range(2, h - 4))
+		var fence := TacMap.Mat.WOOD if mrng.randf() < 0.5 else TacMap.Mat.CONCRETE  # wooden fence or concrete barrier
 		for k in range(length):
 			var s := t + (Vector2i(k, 0) if horizontal else Vector2i(0, k))
 			if not map.in_bounds(s) or reserved.has(s):
 				break
 			if horizontal:
-				map.set_wall_n(s, TacMap.Cover.HALF)
+				map.set_wall_n(s, TacMap.Cover.HALF, fence)
 			else:
-				map.set_wall_w(s, TacMap.Cover.HALF)
+				map.set_wall_w(s, TacMap.Cover.HALF, fence)
 
 	# Crates (half) and containers (full).
 	for i in range(26):
 		var t := Vector2i(rng.randi_range(0, w - 1), rng.randi_range(1, h - 4))
 		if not reserved.has(t):
-			map.set_obj(t, TacMap.Cover.HALF)
+			map.set_obj(t, TacMap.Cover.HALF, TacMap.Mat.WOOD)
 	for i in range(7):
 		var t := Vector2i(rng.randi_range(1, w - 3), rng.randi_range(1, h - 5))
 		var horizontal := rng.randf() < 0.5
 		var t2 := t + (Vector2i(1, 0) if horizontal else Vector2i(0, 1))
 		if not reserved.has(t) and not reserved.has(t2):
-			map.set_obj(t, TacMap.Cover.FULL)
-			map.set_obj(t2, TacMap.Cover.FULL)
+			map.set_obj(t, TacMap.Cover.FULL, TacMap.Mat.METAL)
+			map.set_obj(t2, TacMap.Cover.FULL, TacMap.Mat.METAL)
 
 	# Spawns: Vigil along the south edge, aliens in the northern half.
 	var vigil: Array = []
@@ -117,7 +120,8 @@ static func _try(seed: int, w: int, h: int) -> Dictionary:
 	return {"map": map, "vigil_spawns": vigil, "alien_spawns": aliens, "seed": seed}
 
 
-static func _build(map: TacMap, rng: RandomNumberGenerator, r: Rect2i) -> void:
+## A building: outer walls of `mat`, glass windows, a wooden partition, wooden clutter.
+static func _build(map: TacMap, rng: RandomNumberGenerator, r: Rect2i, mat: int) -> void:
 	var x0 := r.position.x
 	var y0 := r.position.y
 	var x1 := r.end.x  # one past the east column
@@ -133,7 +137,7 @@ static func _build(map: TacMap, rng: RandomNumberGenerator, r: Rect2i) -> void:
 		if map.in_bounds(Vector2i(x1, y)):
 			edges.append([Vector2i(x1, y), "w"])
 	for e in edges:
-		_set_edge(map, e, TacMap.Cover.FULL)
+		_set_edge(map, e, TacMap.Cover.FULL, mat)
 	var doors := rng.randi_range(2, 3)
 	for i in range(doors):
 		_set_edge(map, edges[rng.randi_range(0, edges.size() - 1)], TacMap.Cover.NONE)
@@ -141,25 +145,25 @@ static func _build(map: TacMap, rng: RandomNumberGenerator, r: Rect2i) -> void:
 	for i in range(windows):
 		var e: Array = edges[rng.randi_range(0, edges.size() - 1)]
 		if _get_edge(map, e) == TacMap.Cover.FULL:
-			_set_edge(map, e, TacMap.Cover.HALF)
+			_set_edge(map, e, TacMap.Cover.HALF, TacMap.Mat.GLASS)
 	# Interior partition with a doorway.
 	if r.size.x >= 7:
 		var px := x0 + r.size.x / 2
 		var gap := rng.randi_range(y0, y1 - 1)
 		for y in range(y0, y1):
 			if y != gap:
-				map.set_wall_w(Vector2i(px, y), TacMap.Cover.FULL)
+				map.set_wall_w(Vector2i(px, y), TacMap.Cover.FULL, TacMap.Mat.WOOD)
 	# A little interior clutter.
 	for i in range(rng.randi_range(0, 2)):
 		var t := Vector2i(rng.randi_range(x0 + 1, x1 - 2), rng.randi_range(y0 + 1, y1 - 2))
-		map.set_obj(t, TacMap.Cover.HALF)
+		map.set_obj(t, TacMap.Cover.HALF, TacMap.Mat.WOOD)
 
 
-static func _set_edge(map: TacMap, e: Array, kind: int) -> void:
+static func _set_edge(map: TacMap, e: Array, kind: int, mat: int = TacMap.Mat.DEFAULT) -> void:
 	if e[1] == "n":
-		map.set_wall_n(e[0], kind)
+		map.set_wall_n(e[0], kind, mat)
 	else:
-		map.set_wall_w(e[0], kind)
+		map.set_wall_w(e[0], kind, mat)
 
 
 static func _get_edge(map: TacMap, e: Array) -> int:

@@ -481,12 +481,12 @@ func grenade(u: Unit, t: Vector2i) -> Array:
 				continue
 			var d := Los.dist(s, t)
 			if d <= r + 0.01 and map.obj_at(s) != TacMap.Cover.NONE:
-				ev.append(_terrain_obj(s, GRENADE["terrain"]))
+				ev.append(_terrain_obj(s, GRENADE["terrain"], true))
 			# Edges owned by this tile: north edge sits half a tile north, west edge half a tile west.
 			if Vector2(s.x + 0.5, s.y).distance_to(Vector2(t.x + 0.5, t.y + 0.5)) <= r + 0.5 and map.wall_n[map.idx(s)] != 0:
-				ev.append(_terrain_edge(s, "n", GRENADE["terrain"]))
+				ev.append(_terrain_edge(s, "n", GRENADE["terrain"], true))
 			if Vector2(s.x, s.y + 0.5).distance_to(Vector2(t.x + 0.5, t.y + 0.5)) <= r + 0.5 and map.wall_w[map.idx(s)] != 0:
-				ev.append(_terrain_edge(s, "w", GRENADE["terrain"]))
+				ev.append(_terrain_edge(s, "w", GRENADE["terrain"], true))
 	ev.append_array(_noise(t, GRENADE["noise"], u))
 	update_vision()
 	ev.append_array(_check_winner())
@@ -804,14 +804,17 @@ func _recovered() -> Array:
 	return out
 
 
-func _terrain_edge(tile: Vector2i, s: String, amount: int) -> Dictionary:
-	var destroyed := map.damage_edge(tile, s, amount)
-	return {"type": "wall_hit", "tile": tile, "side": s, "destroyed": destroyed}
+## Events carry what's left ("health", 0..1) so the view can show damage before cover gives way.
+func _terrain_edge(tile: Vector2i, s: String, amount: int, blast: bool = false) -> Dictionary:
+	var mat := map.edge_mat(tile, s)
+	var destroyed := map.damage_edge(tile, s, amount, blast)
+	return {"type": "wall_hit", "tile": tile, "side": s, "destroyed": destroyed, "health": map.edge_health(tile, s), "mat": mat}
 
 
-func _terrain_obj(t: Vector2i, amount: int) -> Dictionary:
-	var destroyed := map.damage_obj(t, amount)
-	return {"type": "obj_hit", "tile": t, "destroyed": destroyed}
+func _terrain_obj(t: Vector2i, amount: int, blast: bool = false) -> Dictionary:
+	var mat: int = map.obj_mat[map.idx(t)]
+	var destroyed := map.damage_obj(t, amount, blast)
+	return {"type": "obj_hit", "tile": t, "destroyed": destroyed, "health": map.obj_health(t), "mat": mat}
 
 
 func _edge_mid(tile: Vector2i, s: String) -> Vector2:
