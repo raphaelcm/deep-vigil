@@ -23,7 +23,7 @@ const Unit = preload("res://sim/unit.gd")
 const INK := Color(0.62, 1.0, 0.72)  # the one colour of the display
 const RANGE_TILES := 24.0            # outer arc: most of a 30x30 map
 const METRES_PER_TILE := 2.0         # an assumption: SPEC fixes no tile scale yet
-const SWEEP_SEC := 2.4               # one wave, from the centre to the outer ring
+const SWEEP_SEC := 1.2               # one wave, from the centre to the outer ring
 const FADE_SEC := 1.6                # a blip's glow after the wave passes
 
 var view
