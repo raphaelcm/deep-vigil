@@ -41,7 +41,7 @@ func _build() -> void:
 	when.add_child(Ui.label("Month %d · Act %d: %s" % [c.month(), c.act, c.act_name()], 17))
 	var review_week: int = c.month() * Data.WEEKS_PER_MONTH
 	var weeks_left: int = review_week - c.week
-	when.add_child(Ui.label("Council review %s" % ("at the end of this week" if weeks_left == 0 else "in %d week%s" % [weeks_left, "s" if weeks_left > 1 else ""]), 14, Ui.C_DIM))
+	when.add_child(Ui.label("The Council meets %s" % ("at the end of this week" if weeks_left == 0 else "in %d week%s" % [weeks_left, "s" if weeks_left > 1 else ""]), 14, Ui.C_DIM))
 	Ui.spacer(top)
 	top.add_child(_stat("Credits", str(c.credits)))
 	top.add_child(_stat("Research", "%d / week" % c.research_per_week()))
@@ -158,7 +158,7 @@ func _regions(col: VBoxContainer) -> void:
 		n.custom_minimum_size = Vector2(140, 0)
 		row.add_child(n)
 		if r["defected"]:
-			row.add_child(Ui.label("DEFECTED to the Concord", 15, Ui.C_BAD))
+			row.add_child(Ui.label("Has gone over to the aliens", 15, Ui.C_BAD))
 			continue
 		var conf: int = int(r["confidence"])
 		var col_: Color = Ui.C_GOOD if conf >= 50 else (Ui.C_WARN if conf >= 25 else Ui.C_BAD)
@@ -167,11 +167,11 @@ func _regions(col: VBoxContainer) -> void:
 		Ui.spacer(row)
 		row.add_child(Ui.label("%d cr/mo" % (int(r["funding"]) * conf / 100), 14, Ui.C_DIM))
 	box.add_child(HSeparator.new())
-	box.add_child(Ui.label("Next funding: %d credits.  Mean confidence %d." % [c.monthly_income(), int(c.mean_confidence())], 15))
-	var rules := "A region at 0 at a review defects. %d defections, or mean confidence under %d at two reviews in a row, and Vigil is finished." % [Data.DEFECTIONS_TO_LOSE, Data.COLLAPSE_BELOW]
+	box.add_child(Ui.label("Next month's funding: %d credits." % c.monthly_income(), 15))
+	var rules := "Nations pay for Vigil while they trust it. A nation that loses all trust goes over to the aliens. If %d nations go, or trust stays very low month after month, Vigil is shut down." % Data.DEFECTIONS_TO_LOSE
 	box.add_child(Ui.label(rules, 13, Ui.C_DIM, true))
 	if c.collapse_streak > 0:
-		box.add_child(Ui.label("The Directorate is losing faith: %d of %d failed reviews." % [c.collapse_streak, Data.COLLAPSE_REVIEWS_TO_LOSE], 15, Ui.C_BAD, true))
+		box.add_child(Ui.label("The Council is close to shutting Vigil down. Win them back before the next meeting.", 15, Ui.C_BAD, true))
 
 	col.add_child(Ui.heading("Base"))
 	var base := Ui.card(col)
@@ -191,8 +191,14 @@ func _research(col: VBoxContainer) -> void:
 	var c = flow.campaign
 	col.add_child(Ui.heading("Research"))
 	var box := Ui.card(col)
+	# Only what the scientists could start now: projects that need things Vigil hasn't found
+	# stay hidden, because nobody at Vigil knows they exist yet.
+	var avail: Array = c.available_research().filter(func(id): return id != c.research_current)
 	if c.research_current == "":
-		box.add_child(Ui.label("No project running. Pick one below.", 16, Ui.C_WARN))
+		if avail.is_empty():
+			box.add_child(Ui.label("Nothing to study yet. Bring back alien bodies or technology from the field and the scientists will have work.", 15, Ui.C_DIM, true))
+		else:
+			box.add_child(Ui.label("The scientists are waiting. Pick a project.", 16, Ui.C_WARN))
 	else:
 		var r: Dictionary = Data.RESEARCH[c.research_current]
 		var done: int = int(c.research_progress.get(c.research_current, 0))
@@ -201,29 +207,19 @@ func _research(col: VBoxContainer) -> void:
 		Ui.spacer(row)
 		var left: int = int(r["cost"]) - done
 		var weeks: int = ceili(float(left) / c.research_per_week())
-		row.add_child(Ui.label("%d week%s" % [weeks, "s" if weeks != 1 else ""], 15, Ui.C_DIM))
+		row.add_child(Ui.label("%d week%s left" % [weeks, "s" if weeks != 1 else ""], 15, Ui.C_DIM))
 		box.add_child(Ui.bar(done, int(r["cost"]), Ui.C_EDGE, 380, 10))
-	var avail: Array = c.available_research()
-	for id in Data.RESEARCH:
-		if c.research_done.has(id) or id == c.research_current:
-			continue
+	for id in avail:
 		var r: Dictionary = Data.RESEARCH[id]
 		var row := Ui.hbox(box, 8)
-		if avail.has(id):
-			var b := Ui.button(row, "Start", 14)
-			b.custom_minimum_size = Vector2(70, 30)
-			var rid: String = id
-			b.pressed.connect(func(): research.emit(rid))
-			b.name = "Research_" + id
-			var progress: int = int(c.research_progress.get(id, 0))
-			row.add_child(Ui.label("%s  (%s%d pts)" % [r["name"], ("%d of " % progress) if progress > 0 else "", int(r["cost"])], 15))
-		else:
-			var spacer := Control.new()
-			spacer.custom_minimum_size = Vector2(70, 26)
-			row.add_child(spacer)
-			var locked := Ui.label("%s: %s" % [r["name"], _needs(r)], 14, Ui.C_DIM, true)
-			locked.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(locked)
+		var b := Ui.button(row, "Start", 14)
+		b.custom_minimum_size = Vector2(70, 30)
+		var rid: String = id
+		b.pressed.connect(func(): research.emit(rid))
+		b.name = "Research_" + id
+		var left: int = int(r["cost"]) - int(c.research_progress.get(id, 0))
+		var weeks: int = ceili(float(left) / c.research_per_week())
+		row.add_child(Ui.label("%s  (about %d week%s)" % [r["name"], weeks, "s" if weeks != 1 else ""], 15))
 	if not c.research_done.is_empty():
 		box.add_child(HSeparator.new())
 		for id in c.research_done:
@@ -232,22 +228,10 @@ func _research(col: VBoxContainer) -> void:
 			if Flow.NOT_IN_BATTLE_YET.has(r["unlock"]):
 				note += " (%s)" % Flow.NOT_IN_BATTLE_YET[r["unlock"]]
 			box.add_child(Ui.label("✓ %s. %s" % [r["name"], note], 14, Ui.C_GOOD, true))
-	col.add_child(Ui.heading("Recovered"))
+	col.add_child(Ui.heading("In storage"))
 	var items := Ui.card(col)
 	var parts: Array = []
 	for it in c.items:
 		var n: int = int(c.items[it])
 		parts.append(String(it).replace("_", " ") + (" ×%d" % n if n > 1 else ""))
-	items.add_child(Ui.label(", ".join(parts) if not parts.is_empty() else "Nothing yet. Won fields yield salvage and bodies to study.", 14, Ui.C_DIM, true))
-
-
-func _needs(r: Dictionary) -> String:
-	var c = flow.campaign
-	var need: Array = []
-	for req in r["requires"]:
-		if not c.research_done.has(req):
-			need.append(Data.RESEARCH[req]["name"])
-	for it in r["needs_items"]:
-		if not c.items.has(it):
-			need.append(String(it).replace("_", " "))
-	return "needs " + ", ".join(need)
+	items.add_child(Ui.label(", ".join(parts) if not parts.is_empty() else "Empty. Alien bodies and technology your soldiers bring back from missions are kept here for the scientists to study.", 14, Ui.C_DIM, true))

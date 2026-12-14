@@ -335,12 +335,11 @@ func _council_review(events: Array) -> void:
 		collapse_streak += 1
 	else:
 		collapse_streak = 0
-	var text := "COUNCIL REVIEW, month %d: funding %d credits (now %d). Mean confidence %d. Bloom %d." % [
-		month(), income, credits, int(mean), int(bloom)]
+	var text := "The Council met. The nations paid %d credits." % income
 	if not defections.is_empty():
-		text += " DEFECTED: %s." % ", ".join(defections)
+		text += " %s lost all trust in Vigil and went over to the aliens." % " and ".join(defections)
 	if collapse_streak > 0:
-		text += " The Directorate is losing faith (%d/%d)." % [collapse_streak, Data.COLLAPSE_REVIEWS_TO_LOSE]
+		text += " The Council is close to shutting Vigil down."
 	_event(events, "review", text, {"income": income, "defections": defections})
 	history.append(snapshot())
 	_check_loss(events)
@@ -385,7 +384,7 @@ func _end(result: String, reason: String, events: Array) -> void:
 		"descent_failed": "The Descent failed. Nobody came back up the shafts.",
 		"bloom": "The Bloom reached conversion. Earth is no longer ours.",
 		"defections": "Too many nations signed with the Concord. Vigil is disbanded.",
-		"confidence_collapse": "The Directorate pulled Vigil's funding after two failed reviews.",
+		"confidence_collapse": "The Council lost faith in Vigil and shut it down.",
 	}
 	_event(events, "end", "CAMPAIGN %s: %s" % ["WON" if result == "won" else "LOST", texts[reason]], ending)
 
