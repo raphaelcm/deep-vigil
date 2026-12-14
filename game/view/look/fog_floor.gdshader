@@ -4,7 +4,7 @@ shader_type spatial;
 // void), 0.5 remembered, 1 visible.
 // Visible tiles are lit by the scene lights. Remembered tiles ignore every light: a flat, cold,
 // desaturated memory of the floor, so a lamp can never make old information look current.
-uniform float memory_level = 0.13;
+uniform float memory_level = 0.4;
 uniform vec3 memory_tint : source_color = vec3(0.62, 0.70, 0.82);
 varying flat float fog;
 varying vec3 base;

@@ -4,7 +4,7 @@ shader_type spatial;
 uniform vec3 col_a : source_color = vec3(0.85, 0.62, 0.08);
 uniform vec3 col_b : source_color = vec3(0.05, 0.05, 0.05);
 uniform bool remembered = false;
-uniform float memory_level = 0.12;
+uniform float memory_level = 0.4;
 uniform float freq = 2.6;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }

@@ -36,7 +36,7 @@ const CHUNK := 6  # floor tiles per chunk side: Forward Mobile lights each mesh 
 const WALL_H_FULL := 1.6
 const WALL_H_HALF := 0.6
 const LAMP_SPACING := 7.0
-const MEMORY := 0.32  # brightness of remembered props, relative to their colour
+const MEMORY := 0.5  # brightness of remembered props, relative to their colour
 
 const PALETTE := {
 	"floor": Color(0.25, 0.26, 0.24),
