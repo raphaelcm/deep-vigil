@@ -32,6 +32,9 @@ var obj_hp: PackedInt32Array
 var wall_n_mat: PackedByteArray
 var wall_w_mat: PackedByteArray
 var obj_mat: PackedByteArray
+## A window is a GLASS half wall: a pane over a sill. Its sill's material, by edge key (see
+## _edge_key); a shot through the pane shatters it and leaves the sill.
+var window_sill := {}
 ## Bumped whenever geometry changes, so callers can invalidate derived caches (LOS).
 var revision: int = 0
 
@@ -88,6 +91,35 @@ func set_wall_w(t: Vector2i, kind: int, mat: int = Mat.DEFAULT) -> void:
 	wall_w[idx(t)] = kind
 	wall_w_mat[idx(t)] = m
 	wall_w_hp[idx(t)] = cover_hp(kind, true, m)
+
+
+## A window on an edge: a glass pane over a sill of `sill_mat`.
+func set_window(t: Vector2i, side: String, sill_mat: int) -> void:
+	if side == "n":
+		set_wall_n(t, Cover.HALF, Mat.GLASS)
+	else:
+		set_wall_w(t, Cover.HALF, Mat.GLASS)
+	window_sill[_edge_key(t, side)] = resolve_mat(sill_mat, Cover.HALF, true)
+
+
+## Shatters an intact window's pane; the sill stays as half cover of its own material.
+## Returns the sill's material, or -1 when the edge holds no intact window.
+func shatter_window(t: Vector2i, side: String) -> int:
+	var k := _edge_key(t, side)
+	var kind: int = wall_n[idx(t)] if side == "n" else wall_w[idx(t)]
+	if not window_sill.has(k) or kind != Cover.HALF or edge_mat(t, side) != Mat.GLASS:
+		return -1
+	var sill: int = window_sill[k]
+	window_sill.erase(k)
+	if side == "n":
+		set_wall_n(t, Cover.HALF, sill)
+	else:
+		set_wall_w(t, Cover.HALF, sill)
+	return sill
+
+
+func _edge_key(t: Vector2i, side: String) -> int:
+	return idx(t) * 2 + (0 if side == "n" else 1)
 
 
 func set_obj(t: Vector2i, kind: int, mat: int = Mat.DEFAULT) -> void:

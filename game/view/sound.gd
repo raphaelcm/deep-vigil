@@ -219,6 +219,21 @@ func _build() -> void:
 		b[i] = lp * 4.0 * gate * exp(-t * 3.2) + thud
 	_add("crumble", b, -6.0)
 
+	# Window shattering: a sharp crack, then a spill of small bright shards.
+	b = _buf(0.7)
+	var hp_prev := 0.0
+	var shard := 0.0
+	for i in b.size():
+		var t := float(i) / RATE
+		var x := _n()
+		var bright := x - hp_prev  # high-passed noise: glassy
+		hp_prev = x
+		if _noise.randf() < 0.004 * exp(-t * 5.0):
+			shard = 1.0
+		shard *= 0.996
+		b[i] = bright * (exp(-t * 45.0) * 1.4 + shard * 0.5 * exp(-t * 2.5))
+	_add("shatter", b, -8.0)
+
 	# Explosion: crack, low boom, rumbling tail.
 	b = _buf(1.7)
 	lp = 0.0

@@ -375,7 +375,7 @@ func move(u: Unit, dest: Vector2i) -> Array:
 					ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
 					segment = [u.pos]
 				var k := map.edge_key(u.pos, step)
-				var smash := _terrain_edge(k[0], k[1], 999, true)
+				var smash := _terrain_edge(k[0], k[1], 999, true, true)
 				smash["smashed_by"] = u.id
 				ev.append(smash)
 		u.pos = step
@@ -713,6 +713,8 @@ func _resolve_shot(u: Unit, target: Unit, mode: String, reaction: bool) -> Array
 		"roll": roll, "result": result, "from": u.pos, "to": target.pos, "impact": Los.center(target.pos)}
 	ev.append(shot)
 	var w := u.weapon
+	if result != "miss" and not u.is_melee():
+		ev.append_array(_shatter_on_path(Los.center(u.pos), Los.center(target.pos)))
 	if result == "hit":
 		ev.append_array(_damage(target, rng.randi_range(w["dmg"][0], w["dmg"][1]), u))
 	elif result == "graze":
@@ -735,6 +737,9 @@ func _stray(u: Unit, target: Unit, shot: Dictionary) -> Array:
 	var far := a + (aim_pt - a).normalized() * (a.distance_to(b) + STRAY_OVERSHOOT)
 	for c in Los.trace(map, a, far):
 		if c["kind"] == "edge":
+			var pane := _shatter(c["tile"], c["side"])
+			if not pane.is_empty():
+				ev.append(pane)  # the pane doesn't stop the round; the sill below still might
 			var cov: int = c["cover"]
 			if cov == TacMap.Cover.FULL or (cov == TacMap.Cover.HALF and rng.randf() < STRAY_HIT_HALF):
 				shot["impact"] = _edge_mid(c["tile"], c["side"])
@@ -827,8 +832,32 @@ func _recovered() -> Array:
 	return out
 
 
+## A round crossing an intact window shatters its pane, whether it hits or not.
+func _shatter_on_path(a: Vector2, b: Vector2) -> Array:
+	var ev: Array = []
+	for c in Los.trace(map, a, b):
+		if c["kind"] == "edge":
+			var pane := _shatter(c["tile"], c["side"])
+			if not pane.is_empty():
+				ev.append(pane)
+	return ev
+
+
+func _shatter(tile: Vector2i, s: String) -> Dictionary:
+	var sill := map.shatter_window(tile, s)
+	if sill < 0:
+		return {}
+	return {"type": "window_shatter", "tile": tile, "side": s, "mat": sill}
+
+
 ## Events carry what's left ("health", 0..1) so the view can show damage before cover gives way.
-func _terrain_edge(tile: Vector2i, s: String, amount: int, blast: bool = false) -> Dictionary:
+## Anything that hits an intact window shatters its pane first and leaves the sill; `whole` (a
+## Bulwark walking through) takes pane and sill together.
+func _terrain_edge(tile: Vector2i, s: String, amount: int, blast: bool = false, whole: bool = false) -> Dictionary:
+	if not whole:
+		var pane := _shatter(tile, s)
+		if not pane.is_empty():
+			return pane
 	var mat := map.edge_mat(tile, s)
 	var destroyed := map.damage_edge(tile, s, amount, blast)
 	return {"type": "wall_hit", "tile": tile, "side": s, "destroyed": destroyed, "health": map.edge_health(tile, s), "mat": mat}

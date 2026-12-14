@@ -27,6 +27,7 @@ func run(runner) -> void:
 	test_check_fire()
 	test_contact_stops_move()
 	test_banked_movement()
+	test_window_shatters()
 	test_stray_destroys_terrain()
 	test_grenade()
 	test_melee_once()
@@ -358,6 +359,32 @@ func test_banked_movement() -> void:
 	check(s.pos == Vector2i(2, 15) and s.pips == 3, "contact stops the soldier after 3 tiles for 1 pip")
 	b2.move(s, Vector2i(2, 14))
 	check(s.pos == Vector2i(2, 14) and s.pips == 3, "finishing the original 4-tile move costs no extra pip")
+
+
+## Creator playtest, 2026-12-14: "I fired through one and it didn't break." A round through a
+## window shatters the pane, hit or miss; the sill stays as low cover of the wall's material.
+func test_window_shatters() -> void:
+	for aim in [100, 0]:
+		var b = blank_battle(16, 16)
+		var a := soldier(b, Vector2i(8, 14))
+		a.aim = aim
+		var e := soldier(b, Vector2i(8, 6), Unit.Side.ALIEN)
+		for x in range(5, 12):  # wide enough that a stray round crosses it too
+			b.map.set_window(Vector2i(x, 10), "n", TacMap.Mat.CONCRETE)
+		b._begin_side(Unit.Side.VIGIL)
+		var shattered := false
+		for x in b.shoot(a, e, "snap"):
+			if x["type"] == "window_shatter":
+				shattered = true
+		var k: int = -1
+		for x in range(5, 12):
+			if b.map.wall_n_mat[b.map.idx(Vector2i(x, 10))] != TacMap.Mat.GLASS:
+				k = b.map.idx(Vector2i(x, 10))
+		check(shattered, "window: a %s through it shatters the pane" % ("hit" if aim == 100 else "miss"))
+		check(k >= 0 and b.map.wall_n[k] == TacMap.Cover.HALF and b.map.wall_n_mat[k] == TacMap.Mat.CONCRETE, "window: the sill stays as concrete half cover")
+	var g = blank_battle(16, 16)
+	g.map.set_window(Vector2i(3, 3), "w", TacMap.Mat.BRICK)
+	check(g._terrain_edge(Vector2i(3, 3), "w", 999, true, true)["type"] == "wall_hit" and g.map.wall_w[g.map.idx(Vector2i(3, 3))] == TacMap.Cover.NONE, "window: a Bulwark takes pane and sill together")
 
 
 func test_stray_destroys_terrain() -> void:

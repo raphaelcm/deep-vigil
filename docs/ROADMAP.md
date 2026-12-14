@@ -190,6 +190,8 @@ Polish items noticed in play. Batched, not single-threaded.
 - Evac look (creator, 2026-12-13): the painted yellow EVAC pad is fine for now; eventually the zone should be a ship the soldiers can enter and exit (W-Content / art).
 - Tight squads block a lot of overwatch: is the 8-tile stray overshoot too punishing?
 - Synthesized sounds need a listening pass (levels, harshness).
+- **Sound direction (creator, 2026-12-14), in their words:** "the sounds need to be more gritty, dirty, analog. For example, the scanner should be more like a click-pulse rather than a beep. Soldier and alien sounds must sound organic (thought aliens should be an otherworldly kind of organic)." Not started.
+- Windows (creator playtest, 2026-12-14): "there are map elements that look like windows. I fired through one and it didn't break. That was weird." Fixed 2026-12-14: windows were low cover, so rounds passed over them. Now any round through a window shatters the pane, hit or miss, and the sill stays as low cover.
 - Dread screen is plain black; needs art (W-Dread).
 - Campaign: incidents show a tier that changes nothing in battle until difficulty is a battle input.
 - Campaign: the debrief and week report are lists of sentences. Creator, 2026-12-13: fine for now, may improve later.
@@ -210,6 +212,7 @@ Polish items noticed in play. Batched, not single-threaded.
 - Tone and how far the horror goes, within SPEC §3.4.
 - Difficulty targets. **Creator direction 2026-12-13, in their words:** "The fun is in the balance. There needs to be real risk. And rookies will run more risk than experienced soldiers. It shouldn't be common for all rookies to die. Nor should it be common for no rookies to die." Exact numbers are still the creator's call, from balance data.
   - **Creator, 2026-12-13, on how difficulty grows:** "Quantity of aliens is ONE lever for difficulty, not the only one." Missions with the same number of aliens can get harder by mixing in more challenging breeds. Down the road, maybe "veteran" and "elite" versions of each breed. Every mission should threaten soldiers, veterans included. Priority: chosen for this iteration (2026-12-13).
+  - **Creator playtest, 2026-12-14:** "with 4 veteran soldiers, the tactical encounter with aliens including a Bulwark was very easy. However, I don't think we should do more tuning of difficulty yet."
   - **Creator, 2026-12-13: the first new breed is the Bulwark** (ALIENS.md §3.3), chosen from Bulwark, Drifter and Drone.
   - "Tier" is an internal label (from W-Strategy). It was never meant for players. Players should judge the danger from what Vigil knows, in story terms. (Done 2026-12-13: the campaign screens show a story report instead; the tier is behind the creator key, F9.)
 - **Creator, 2026-12-13, on loadouts** (not critical path yet): "soldier loadouts are a really fun and important part of the game." A loadout is: a primary weapon; a secondary weapon (sidearm or melee); throwable items (grenades, flares, possibly other things); armour. Storage holds three kinds of items: Earth tech (bought or built), recovered alien items, and Earth-alien tech (researched items Vigil produces).

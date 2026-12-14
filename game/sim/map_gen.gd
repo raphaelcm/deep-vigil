@@ -145,7 +145,7 @@ static func _build(map: TacMap, rng: RandomNumberGenerator, r: Rect2i, mat: int)
 	for i in range(windows):
 		var e: Array = edges[rng.randi_range(0, edges.size() - 1)]
 		if _get_edge(map, e) == TacMap.Cover.FULL:
-			_set_edge(map, e, TacMap.Cover.HALF, TacMap.Mat.GLASS)
+			map.set_window(e[0], e[1], mat)
 	# Interior partition with a doorway.
 	if r.size.x >= 7:
 		var px := x0 + r.size.x / 2

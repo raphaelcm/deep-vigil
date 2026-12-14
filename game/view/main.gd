@@ -1021,6 +1021,12 @@ func _play(events: Array) -> void:
 					_log("Cover destroyed.")
 				elif wall_nodes.has(key):
 					look.show_damage(wall_nodes[key], e["health"])
+			"window_shatter":
+				var wkey := _wall_key(e["tile"], e["side"])
+				sfx.play("shatter", _tile_pos(e["tile"]) + Vector3(0, 0.9, 0))
+				if wall_nodes.has(wkey):
+					wall_nodes[wkey].queue_free()
+				_add_wall(e["tile"], e["side"], TacMap.Cover.HALF, e["mat"])
 			"obj_hit":
 				if e["destroyed"]:
 					sfx.play("crumble", _tile_pos(e["tile"]) + Vector3(0, 0.4, 0))
