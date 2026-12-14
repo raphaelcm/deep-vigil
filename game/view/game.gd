@@ -12,11 +12,15 @@ extends Node
 ## Old single-mission arguments (--seed, --shot, --demo*, --autoplay) skip all this and open the
 ## tactical view directly, so earlier tools keep working. `--campaign-shots=DIR` runs a scripted tour
 ## and saves a screenshot of each screen (verification; see _shots()).
+##
+## F9 is the creator key: on the campaign screens it shows the exact numbers (tier, confidence, Bloom,
+## salvage) next to the plain words players see (view/campaign_words.gd). Off by default, never saved.
 
 const Flow = preload("res://sim/campaign_flow.gd")
 const Data = preload("res://sim/campaign_data.gd")
 const Ui = preload("res://view/campaign_ui.gd")
 const UiStyle = preload("res://view/ui_style.gd")
+const Words = preload("res://view/campaign_words.gd")
 const StrategyScreen = preload("res://view/strategy_screen.gd")
 const RosterScreen = preload("res://view/roster_screen.gd")
 const TacticalScene = preload("res://view/main.tscn")
@@ -26,7 +30,7 @@ var save_path := "user://campaign/save.json"
 var flow = null
 var battle = null            # the running battle, for the Playtest recorder; null between missions
 var tactical = null          # the tactical view node while a mission is on
-var recent: Array = []       # lines from the last report, shown at the bottom of the strategy screen
+var recent: Array = []       # the last report's events (or plain lines), shown at the bottom of the strategy screen
 var ui: CanvasLayer
 var modal: CanvasLayer = null
 var screen: Control = null
@@ -46,6 +50,14 @@ func _ready() -> void:
 			_shots(a.substr(17))
 			return
 	_title()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9 and tactical == null:
+		Words.creator = not Words.creator
+		if screen != null and screen.has_method("refresh"):
+			screen.refresh()
+		get_viewport().set_input_as_handled()
 
 
 # ---------------------------------------------------------------- screens
@@ -210,8 +222,8 @@ func _on_mission_over(result: Dictionary) -> void:
 				col = Ui.C_WARN
 			"mission", "act", "end":
 				col = Ui.C_TEXT
-		lines.append([e["text"], col])
-		recent.append(e["text"])
+		lines.append([Words.event_text(e, flow.campaign, Words.creator), col])
+		recent.append(e)
 	var head: String = {"victory": "AREA SECURE", "evacuated": "EVACUATED"}.get(outcome, "SQUAD LOST")
 	var col: Color = Ui.C_GOOD if won else (Ui.C_WARN if outcome == "evacuated" else Ui.C_BAD)
 	_modal("%s · %s" % [head, setup.get("name", "")], col, lines, [["Return to base", _end_battle]])
@@ -243,7 +255,7 @@ func _do_end_week() -> void:
 	var week: int = flow.campaign.week
 	var events: Array = flow.end_week()
 	_save()
-	recent = events.map(func(e): return e["text"])
+	recent = events.duplicate()
 	var lines: Array = []
 	for e in events:
 		var col: Color = Ui.C_TEXT
@@ -256,7 +268,7 @@ func _do_end_week() -> void:
 				col = Ui.C_EDGE
 			"end":
 				col = Ui.C_BAD
-		lines.append([e["text"], col])
+		lines.append([Words.event_text(e, flow.campaign, Words.creator), col])
 	if lines.is_empty():
 		lines.append(["A quiet week. The squad rests.", Ui.C_DIM])
 	_modal("END OF WEEK %d" % week, Ui.C_EDGE, lines, [["Continue", _strategy]])
@@ -277,8 +289,9 @@ func _ending() -> void:
 		if "CAMPAIGN " in line:
 			text = line.substr(line.find(": ") + 2)
 	page.add_child(Ui.label(text, 20, Ui.C_TEXT, true))
-	page.add_child(Ui.label("%d weeks · missions: %d won, %d lost · %d of %d regions held · the Bloom at %d" % [
-		int(e.get("week", c.week)), c.missions_won, c.missions_lost, int(e.get("regions_held", 0)), c.region_order.size(), int(c.bloom)], 17, Ui.C_DIM))
+	page.add_child(Ui.label("%d weeks · missions: %d won, %d lost · %d of %d nations held · the Bloom %s" % [
+		int(e.get("week", c.week)), c.missions_won, c.missions_lost, int(e.get("regions_held", 0)), c.region_order.size(),
+		("at %d" % int(c.bloom)) if Words.creator else Words.bloom_words(c.bloom)], 17, Ui.C_DIM))
 	var cols := Ui.hbox(page, 24)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := Ui.vbox(cols, 6)
@@ -399,6 +412,11 @@ func _shots(dir: String) -> void:
 	await _snap(dir, "00_title.png")
 	_new_campaign(4)
 	await _snap(dir, "01_strategy.png")
+	Words.creator = true
+	screen.refresh()
+	await _snap(dir, "01b_strategy_creator_key.png")
+	Words.creator = false
+	screen.refresh()
 	_roster({})
 	await _snap(dir, "02_roster.png")
 	var inc: Dictionary = flow.campaign.incidents[0]

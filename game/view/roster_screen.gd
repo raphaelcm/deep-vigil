@@ -12,6 +12,7 @@ const Ui = preload("res://view/campaign_ui.gd")
 const Roster = preload("res://sim/roster.gd")
 const Data = preload("res://sim/campaign_data.gd")
 const Flow = preload("res://sim/campaign_flow.gd")
+const Words = preload("res://view/campaign_words.gd")
 
 var flow
 var incident: Dictionary = {}      # {} = just looking; else the incident the squad is for
@@ -30,6 +31,11 @@ func show_roster(f, for_incident: Dictionary = {}, preselect: Array = []) -> voi
 	_rebuild()
 
 
+## Rebuild in place, keeping the squad picked so far (the creator key was pressed).
+func refresh() -> void:
+	_rebuild()
+
+
 func _rebuild() -> void:
 	for c in get_children():
 		c.queue_free()
@@ -39,7 +45,8 @@ func _rebuild() -> void:
 	if picking:
 		var t: Dictionary = Data.INCIDENT_TYPES[incident["type"]]
 		top.add_child(Ui.label("CHOOSE THE SQUAD", 30, Ui.C_EDGE))
-		top.add_child(Ui.label("%s · %s · tier %d" % [t["name"], Ui.region_name(flow.campaign, incident["region"]) if incident["type"] != "descent" else "Antarctica", int(incident["difficulty"])], 20, Ui.C_DIM))
+		var where: String = Ui.region_name(flow.campaign, incident["region"]) if incident["type"] != "descent" else "Antarctica"
+		top.add_child(Ui.label("%s · %s%s" % [t["name"], where, (" · tier %d" % int(incident["difficulty"])) if Words.creator else ""], 20, Ui.C_DIM))
 	else:
 		top.add_child(Ui.label("ROSTER", 30, Ui.C_EDGE))
 		top.add_child(Ui.label("%d on the books · %d missions flown · %d dead" % [flow.roster.active().size(), flow.roster.missions_run, flow.roster.memorial().size()], 18, Ui.C_DIM))
@@ -57,6 +64,7 @@ func _rebuild() -> void:
 			var warn := Ui.card(page, Ui.C_BAD, Ui.C_CARD_HOT)
 			warn.add_child(Ui.label("THE DESCENT IS ONE SHOT. If this squad does not come back, the campaign is lost. Take your best.", 17, Ui.C_BAD, true))
 		else:
+			page.add_child(Ui.label(Words.incident_report(Words.known_about(flow.campaign, incident)), 16, Ui.C_TEXT, true))
 			page.add_child(Ui.label("Click soldiers to add them to the squad, up to %d. Wounded and exhausted soldiers can't fly." % Roster.MAX_SQUAD, 15, Ui.C_DIM))
 
 	var scroll := ScrollContainer.new()

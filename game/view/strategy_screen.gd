@@ -1,6 +1,8 @@
 extends Control
 ## The one strategy screen (M3): this week's incidents, the regions, research, purchases, the Bloom.
 ## Reads: a CampaignFlow (sim/campaign_flow.gd) and its campaign/roster, read-only.
+## Player text is plain words (view/campaign_words.gd); the exact numbers show only with the creator key
+## (F9, Words.creator).
 ## Writes: nothing. Every player choice is a signal; view/game.gd applies it to the flow and calls show_flow().
 ## Does NOT touch: campaign, roster or battle state.
 
@@ -13,6 +15,7 @@ signal end_week
 const Ui = preload("res://view/campaign_ui.gd")
 const Data = preload("res://sim/campaign_data.gd")
 const Flow = preload("res://sim/campaign_flow.gd")
+const Words = preload("res://view/campaign_words.gd")
 
 var flow
 var recent: Array = []        # last report's lines, shown at the bottom
@@ -30,6 +33,11 @@ func show_flow(f, recent_lines: Array = []) -> void:
 	_build()
 
 
+## Rebuild with the same flow (the creator key was pressed).
+func refresh() -> void:
+	show_flow(flow, recent)
+
+
 func _build() -> void:
 	var c = flow.campaign
 	var page := Ui.page(self)
@@ -43,13 +51,16 @@ func _build() -> void:
 	var weeks_left: int = review_week - c.week
 	when.add_child(Ui.label("The Council meets %s" % ("at the end of this week" if weeks_left == 0 else "in %d week%s" % [weeks_left, "s" if weeks_left > 1 else ""]), 14, Ui.C_DIM))
 	Ui.spacer(top)
+	if Words.creator:
+		top.add_child(Ui.label("CREATOR VIEW (F9)", 14, Ui.C_WARN))
 	top.add_child(_stat("Credits", str(c.credits)))
-	top.add_child(_stat("Research", "%d / week" % c.research_per_week()))
+	if Words.creator:
+		top.add_child(_stat("Research", "%d / week" % c.research_per_week()))
 	var bloom_box := Ui.vbox(top, 2)
 	var bloom_col: Color = Ui.C_BAD if c.bloom >= 60 else (Ui.C_WARN if c.bloom >= 30 else Color(0.55, 0.75, 0.45))
-	bloom_box.add_child(Ui.label("THE BLOOM  %d / 100" % int(c.bloom), 14, bloom_col))
+	bloom_box.add_child(Ui.label(("THE BLOOM  %d / 100" % int(c.bloom)) if Words.creator else "THE BLOOM: " + Words.bloom_words(c.bloom), 14, bloom_col))
 	bloom_box.add_child(Ui.bar(c.bloom, 100, bloom_col, 260, 14))
-	bloom_box.add_child(Ui.label("At 100 the Earth is lost.", 12, Ui.C_DIM))
+	bloom_box.add_child(Ui.label("When the bar fills, the Earth is lost.", 12, Ui.C_DIM))
 
 	# --- three columns
 	var cols := Ui.hbox(page, 18)
@@ -76,8 +87,8 @@ func _build() -> void:
 	log_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not recent.is_empty():
 		log_box.add_child(Ui.heading("Since last week"))
-		for line in recent.slice(maxi(0, recent.size() - 4)):
-			log_box.add_child(Ui.label(line, 14, Ui.C_DIM, true))
+		for e in recent.slice(maxi(0, recent.size() - 4)):
+			log_box.add_child(Ui.label(_line(e), 14, Ui.C_DIM, true))
 	var fit: int = flow.deployable().size()
 	var roster_btn := Ui.button(bottom, "Roster  (%d fit of %d)" % [fit, flow.roster.active().size()], 17)
 	roster_btn.custom_minimum_size = Vector2(220, 48)
@@ -88,6 +99,11 @@ func _build() -> void:
 	end_btn.size_flags_vertical = Control.SIZE_SHRINK_END
 	end_btn.pressed.connect(func(): end_week.emit())
 	end_btn.name = "EndWeek"
+
+
+## A "since last week" entry: a campaign event (worded for the player) or a plain line.
+func _line(e) -> String:
+	return Words.event_text(e, flow.campaign, Words.creator) if e is Dictionary else String(e)
 
 
 func _stat(name_: String, value: String) -> Control:
@@ -121,28 +137,17 @@ func _incident_card(col: VBoxContainer, inc: Dictionary, blocker: String) -> voi
 	head.add_child(Ui.label(t["name"], 20))
 	head.add_child(Ui.label(region if not descent else "Antarctica", 20, Ui.C_DIM))
 	Ui.spacer(head)
-	head.add_child(Ui.label("Tier %d" % int(inc["difficulty"]), 15, Ui.C_WARN))
 	var b := Ui.button(head, "Prepare the Descent…" if descent else "Answer…", 15)
 	b.custom_minimum_size = Vector2(130, 34)
 	b.disabled = blocker != ""
 	b.name = "Answer%d" % int(inc["id"])
 	var id: int = int(inc["id"])
 	b.pressed.connect(func(): answer.emit(id))
-	if descent:
-		box.add_child(Ui.label("The source, under the ice. One shot: if the squad fails, the campaign is lost. Go when you are ready; it will wait.", 15, Ui.C_BAD, true))
-	else:
-		var left: int = int(inc["expires_week"]) - c.week
-		box.add_child(Ui.label("Closes at the end of this week." if left <= 0 else "Open %d more week%s." % [left, "s" if left > 1 else ""], 14, Ui.C_DIM))
-		var salvage: Array = t["salvage"]
-		box.add_child(Ui.label("Win:  %s confidence %s, Bloom %s%s" % [region, Ui.signed(t["won_conf"]), Ui.signed(t["won_bloom"]),
-			("  ·  salvage: " + ", ".join(salvage.map(func(s): return s.replace("_", " ")))) if not salvage.is_empty() else ""], 14, Ui.C_GOOD))
-		box.add_child(Ui.label("Lose: %s confidence %s, Bloom %s  ·  each soldier lost costs %s more" % [region, Ui.signed(t["lost_conf"]), Ui.signed(t["lost_bloom"]), Ui.signed(-Data.DEATH_CONF_PENALTY)], 14, Ui.C_BAD))
-		var ign := "Ignore: %s confidence %s, Bloom %s" % [region, Ui.signed(t["ignored_conf"]), Ui.signed(t["ignored_bloom"])]
-		if int(t["ignored_conf_all"]) != 0:
-			ign += ", every other region %s" % Ui.signed(t["ignored_conf_all"])
-		if inc["type"] == "nest":
-			ign = "While open: Bloom +%d every week. Ignored: %s confidence %s" % [Data.BLOOM_PER_OPEN_NEST_PER_WEEK, region, Ui.signed(t["ignored_conf"])]
-		box.add_child(Ui.label(ign, 14, Ui.C_DIM))
+	var tones := {"text": Ui.C_TEXT, "good": Ui.C_GOOD, "bad": Ui.C_BAD, "dim": Ui.C_DIM, "warn": Ui.C_WARN}
+	var first := true
+	for line in Words.incident_card(c, inc, Words.creator):
+		box.add_child(Ui.label(line[0], 15 if first else 14, tones[line[1]], true))
+		first = false
 
 
 # ---------------------------------------------------------------- regions
@@ -151,6 +156,13 @@ func _regions(col: VBoxContainer) -> void:
 	var c = flow.campaign
 	col.add_child(Ui.heading("The Council"))
 	var box := Ui.card(col)
+	var head := Ui.hbox(box, 10)
+	var pad := Ui.label("", 12)
+	pad.custom_minimum_size = Vector2(140, 0)
+	head.add_child(pad)
+	head.add_child(Ui.label("TRUST IN VIGIL", 12, Ui.C_DIM))
+	Ui.spacer(head)
+	head.add_child(Ui.label("PAYS A MONTH", 12, Ui.C_DIM))
 	for id in c.region_order:
 		var r: Dictionary = c.regions[id]
 		var row := Ui.hbox(box, 10)
@@ -163,9 +175,9 @@ func _regions(col: VBoxContainer) -> void:
 		var conf: int = int(r["confidence"])
 		var col_: Color = Ui.C_GOOD if conf >= 50 else (Ui.C_WARN if conf >= 25 else Ui.C_BAD)
 		row.add_child(Ui.bar(conf, 100, col_, 130, 12))
-		row.add_child(Ui.label("%d" % conf, 15, col_))
+		row.add_child(Ui.label(("%d" % conf) if Words.creator else Words.trust_words(conf), 15, col_))
 		Ui.spacer(row)
-		row.add_child(Ui.label("%d cr/mo" % (int(r["funding"]) * conf / 100), 14, Ui.C_DIM))
+		row.add_child(Ui.label("%d credits" % (int(r["funding"]) * conf / 100), 14, Ui.C_DIM))
 	box.add_child(HSeparator.new())
 	box.add_child(Ui.label("Next month's funding: %d credits." % c.monthly_income(), 15))
 	var rules := "Nations pay for Vigil while they trust it. A nation that loses all trust goes over to the aliens. If %d nations go, or trust stays very low month after month, Vigil is shut down." % Data.DEFECTIONS_TO_LOSE
@@ -175,7 +187,10 @@ func _regions(col: VBoxContainer) -> void:
 
 	col.add_child(Ui.heading("Base"))
 	var base := Ui.card(col)
-	base.add_child(Ui.label("Scientists: %d (each adds %d research a week)" % [c.scientists, Data.RESEARCH_PER_SCIENTIST], 15))
+	if Words.creator:
+		base.add_child(Ui.label("Scientists: %d (each adds %d research a week)" % [c.scientists, Data.RESEARCH_PER_SCIENTIST], 15))
+	else:
+		base.add_child(Ui.label("Scientists: %d. More scientists finish research sooner." % c.scientists, 15, Ui.C_TEXT, true))
 	var row2 := Ui.hbox(base, 8)
 	for id in ["recruit", "scientist"]:
 		var p: Dictionary = Data.PURCHASES[id]
@@ -226,7 +241,7 @@ func _research(col: VBoxContainer) -> void:
 			var r: Dictionary = Data.RESEARCH[id]
 			var note := r["text"] as String
 			if Flow.NOT_IN_BATTLE_YET.has(r["unlock"]):
-				note += " (%s)" % Flow.NOT_IN_BATTLE_YET[r["unlock"]]
+				note += " (%s)" % (Flow.NOT_IN_BATTLE_YET[r["unlock"]] if Words.creator else "not ready for the field yet")
 			box.add_child(Ui.label("✓ %s. %s" % [r["name"], note], 14, Ui.C_GOOD, true))
 	col.add_child(Ui.heading("In storage"))
 	var items := Ui.card(col)

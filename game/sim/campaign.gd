@@ -222,7 +222,10 @@ func resolve(result: Dictionary) -> Array:
 		{"victory": "VICTORY", "evacuated": "EVACUATED"}.get(result.get("outcome", ""), "DEFEAT"), _region_name(region), conf_delta, int(bloom_delta),
 		(" %d dead." % dead) if dead > 0 else "",
 		(" Recovered: %s." % _count_list(gained)) if not gained.is_empty() else ""]
-	_event(events, "mission", text, {"won": won, "dead": dead, "region": region})
+	# The numbers ride along as data so the view can put them in words (view/campaign_words.gd).
+	_event(events, "mission", text, {"won": won, "dead": dead, "region": region, "incident_type": inc["type"],
+		"outcome": String(result.get("outcome", "defeat")), "conf_delta": conf_delta, "bloom_delta": int(bloom_delta),
+		"gained": gained.duplicate()})
 	_check_loss(events)
 	return events
 
@@ -297,7 +300,8 @@ func _expire_incidents(events: Array) -> void:
 		bloom = clampf(bloom + float(t["ignored_bloom"]), 0.0, Data.BLOOM_MAX)
 		_event(events, "ignored", "Unanswered: %s in %s. %s confidence %d%s." % [t["name"], _region_name(region),
 			_region_name(region), int(t["ignored_conf"]),
-			(", everyone else %d" % all_delta) if all_delta != 0 else ""], {"region": region})
+			(", everyone else %d" % all_delta) if all_delta != 0 else ""], {"region": region, "incident_type": inc["type"],
+			"conf_delta": int(t["ignored_conf"]), "all_delta": all_delta, "bloom_delta": int(t["ignored_bloom"])})
 	incidents = keep
 
 

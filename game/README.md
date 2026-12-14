@@ -12,6 +12,8 @@ The game opens on a title screen: **Continue campaign**, **New campaign** or **S
 
 `-- --campaign-shots=/some/dir` plays a scripted tour of every campaign screen and saves a screenshot of each.
 
+**Creator key: F9.** On the campaign screens (strategy, roster, squad pick), F9 shows the exact numbers behind the plain words players see: each incident's tier, seed and confidence/Bloom/salvage figures, each nation's trust as a number, the Bloom out of 100, research points a week, and mission reports with their numbers. Press F9 again to hide them. It is off at every start and never saved. The wording players see lives in `view/campaign_words.gd`.
+
 Optional user arguments for a single mission go after `--` (any of them skips the title screen):
 - `--seed=N` picks the map. The default is 7.
 - `--shot=/path/out.png` saves a screenshot and quits.
