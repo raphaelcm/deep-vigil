@@ -8,7 +8,7 @@ const MAX_PIPS := 4
 
 var id: int
 var side: int
-var kind: String          # "soldier", "whisperer", "rattler"
+var kind: String          # "soldier", "whisperer", "rattler", "bulwark"
 var name: String
 var role: String          # class or species label
 var pos: Vector2i
@@ -17,6 +17,7 @@ var max_hp: int
 var aim: int
 var mobility: float       # tiles per pip
 var reactions: int
+var armor: int = 0        # taken off every hit's damage (a hit always does at least 1)
 var vision: float
 var weapon: Dictionary
 var grenades: int = 0

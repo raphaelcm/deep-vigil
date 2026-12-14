@@ -110,6 +110,24 @@ func _build() -> void:
 		b[i] = sin(80.0 * TAU * t) * exp(-t * 55.0) * 0.8 + lp * exp(-t * 90.0) * 1.5
 	_add("step_boot", b, -20.0)
 
+	# Bulwark: a heavy footfall you hear before you see it (docs/ALIENS.md §3.3).
+	b = _buf(0.32)
+	lp = 0.0
+	for i in b.size():
+		var t := float(i) / RATE
+		lp += 0.05 * (_n() - lp)
+		b[i] = sin(42.0 * TAU * t) * exp(-t * 14.0) * 1.0 + lp * exp(-t * 30.0) * 2.0
+	_add("step_heavy", b, -12.0)
+
+	# Bulwark voice: a low, wet grind.
+	b = _buf(0.8)
+	lp = 0.0
+	for i in b.size():
+		var t := float(i) / RATE
+		lp += 0.08 * (_n() - lp)
+		b[i] = (sin(55.0 * TAU * t + sin(7.0 * TAU * t) * 3.0) * 0.7 + lp * 1.5) * sin(PI * t / 0.8)
+	_add("bulwark_voice", b, -10.0)
+
 	# Whisperer: three soft, quick skitters.
 	b = _buf(0.17)
 	var prev := 0.0

@@ -26,7 +26,7 @@ var act: int = 1
 
 var regions: Dictionary = {}         # id -> {"name", "funding", "confidence", "defected"}
 var region_order: Array[String] = []
-var incidents: Array = []            # open incidents: {"id", "type", "region", "difficulty", "seed", "expires_week", "opened_week"}
+var incidents: Array = []            # open incidents: {"id", "type", "region", "difficulty", "seed", "expires_week", "opened_week", "aliens"}
 var active: Dictionary = {}          # the launched, unresolved incident ({} when none)
 var missions_this_week: int = 0
 var next_incident_id: int = 1
@@ -170,7 +170,7 @@ func launch(incident_id: int) -> Dictionary:
 	var t: Dictionary = Data.INCIDENT_TYPES[inc["type"]]
 	_say("Launched: %s in %s (tier %d)." % [t["name"], _region_name(inc["region"]), inc["difficulty"]])
 	return {"incident_id": inc["id"], "type": inc["type"], "name": t["name"], "region": inc["region"],
-		"difficulty": inc["difficulty"], "seed": inc["seed"]}
+		"difficulty": inc["difficulty"], "seed": inc["seed"], "aliens": (inc.get("aliens", Data.alien_mix(int(inc["difficulty"]))) as Array).duplicate()}
 
 
 ## Apply a MissionResult (ROADMAP §5) to the launched incident.
@@ -277,7 +277,8 @@ func _advance_research(events: Array) -> void:
 		act = 5
 		var inc := {"id": next_incident_id, "type": "descent", "region": "antarctica",
 			"difficulty": int(Data.INCIDENT_TYPES["descent"]["difficulty"]),
-			"seed": rng.randi(), "expires_week": 9999, "opened_week": week}
+			"seed": rng.randi(), "expires_week": 9999, "opened_week": week,
+			"aliens": Data.alien_mix(int(Data.INCIDENT_TYPES["descent"]["difficulty"]))}
 		next_incident_id += 1
 		incidents.append(inc)
 		_event(events, "act", "Act 5: %s. The Descent is open. There is no coming back from it." % act_name())
@@ -424,9 +425,10 @@ func _spawn_incidents() -> void:
 		var type := _pick_type()
 		var t: Dictionary = Data.INCIDENT_TYPES[type]
 		var weeks: int = int(t["weeks"]) + (1 if unlocks.has("signal_intel") else 0)
+		var tier: int = int(t["difficulty"]) + _bloom_tier()
 		incidents.append({"id": next_incident_id, "type": type, "region": region,
-			"difficulty": int(t["difficulty"]) + _bloom_tier(), "seed": rng.randi(),
-			"expires_week": week + weeks - 1, "opened_week": week})
+			"difficulty": tier, "seed": rng.randi(),
+			"expires_week": week + weeks - 1, "opened_week": week, "aliens": Data.alien_mix(tier)})
 		next_incident_id += 1
 		spawned += 1
 
@@ -540,7 +542,8 @@ static func from_data(d: Dictionary) -> RefCounted:
 static func _incident_from_data(inc: Dictionary) -> Dictionary:
 	return {"id": int(inc["id"]), "type": String(inc["type"]), "region": String(inc["region"]),
 		"difficulty": int(inc["difficulty"]), "seed": int(inc["seed"]),
-		"expires_week": int(inc["expires_week"]), "opened_week": int(inc["opened_week"])}
+		"expires_week": int(inc["expires_week"]), "opened_week": int(inc["opened_week"]),
+		"aliens": (inc["aliens"] as Array).map(func(k): return String(k)) if inc.has("aliens") else Data.alien_mix(int(inc["difficulty"]))}
 
 
 static func _int_values(d: Dictionary) -> Dictionary:

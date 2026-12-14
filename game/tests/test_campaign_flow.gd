@@ -21,7 +21,7 @@ func run(runner) -> void:
 
 
 func fight(setup: Dictionary) -> Dictionary:
-	var b = Battle.new(int(setup["seed"]), true, setup["squad"])
+	var b = Battle.new(int(setup["seed"]), true, setup["squad"], setup.get("aliens", []))
 	b.ai_driver = AI.new()
 	Autoplay.play(b, 120)
 	return b.mission_result()

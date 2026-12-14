@@ -69,6 +69,7 @@ const C_SUIT := Color(1.0, 0.85, 0.6)
 const C_SQUAD := Color(0.4, 1.0, 0.4)
 const C_WHISPER := Color(0.25, 0.9, 1.0)
 const C_RATTLER := Color(0.65, 0.28, 1.0)
+const C_BULWARK := Color(0.95, 0.45, 0.15)  # matte rust plates
 
 ## The view's wall nodes by key ("x,y,n|w"), so a lamp goes out when its wall is destroyed.
 ## The view hands its own dictionary over; this module only reads it.
@@ -433,6 +434,12 @@ func make_unit_body(u) -> Node3D:
 		for i in range(3):  # neural crest: a fan of fins in the role colour (psionic: cyan)
 			_body_part(body, _box(Vector3(0.03, 0.3, 0.1)), Vector3(-0.07 + i * 0.07, 0.98, -0.04),
 				_std(C_WHISPER, 0.5), Vector3(-25, 0, -30 + i * 30))
+	elif u.kind == "bulwark":  # a hunched, shield-shouldered mass (docs/ALIENS.md §3.3)
+		_body_part(body, _box(Vector3(0.7, 0.95, 0.55)), Vector3(0, 0.55, 0.05), _alien_skin())
+		_body_part(body, _box(Vector3(0.42, 0.3, 0.4)), Vector3(0, 1.08, -0.12), _alien_skin())
+		for sx in [-1, 1]:  # shoulder plates in the role colour
+			_body_part(body, _box(Vector3(0.32, 0.14, 0.6)), Vector3(0.36 * sx, 1.0, 0.0), _std(C_BULWARK, 0.6), Vector3(0, 0, -18 * sx))
+		_body_part(body, _box(Vector3(0.5, 0.08, 0.06)), Vector3(0, 0.75, -0.24), _std(C_BULWARK, 0.6))
 	else:
 		_body_part(body, _box(Vector3(0.35, 0.35, 0.9)), Vector3(0, 0.2, 0), _alien_skin())
 		for i in range(4):  # spots along the back in the role colour (Brood: violet)

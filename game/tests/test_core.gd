@@ -34,6 +34,7 @@ func run(runner) -> void:
 	test_alien_leaves_dead_end()
 	test_crouch()
 	test_materials()
+	test_bulwark()
 	test_mapgen_connected()
 	test_determinism()
 	test_full_games()
@@ -153,6 +154,46 @@ func test_materials() -> void:
 		if gm.wall_w[i] != 0: mats[gm.wall_w_mat[i]] = true
 		if gm.obj[i] != 0: mats[gm.obj_mat[i]] = true
 	check(mats.size() >= 4 and not mats.has(TacMap.Mat.DEFAULT), "materials: generated maps mix materials (%s)" % str(mats.keys()))
+
+
+## The Bulwark (creator's pick, 2026-12-13; docs/ALIENS.md §3.3): armoured, and it smashes through
+## low walls and wood, glass or brick walls toward the squad; concrete and metal stop it.
+func test_bulwark() -> void:
+	var b = Battle.new(9, true, [], ["bulwark", "whisperer"])
+	var bw = b.units.filter(func(u): return u.kind == "bulwark")[0]
+	check(bw.armor > 0 and bw.max_hp > 4, "bulwark: spawns tough and armoured")
+	var hp0: int = bw.hp
+	b._damage(bw, 3, null)
+	check(hp0 - bw.hp == 3 - bw.armor, "bulwark: armour takes some damage off each hit")
+	b._damage(bw, 1, null)
+	check(hp0 - bw.hp == 3 - bw.armor + 1, "bulwark: a hit always does at least 1")
+	# Smashing: a brick room with no door, the Bulwark inside, a soldier it heard outside.
+	var c = blank_battle(16, 16)
+	for x in range(4, 9):
+		c.map.set_wall_n(Vector2i(x, 4), TacMap.Cover.FULL, TacMap.Mat.CONCRETE)
+		c.map.set_wall_n(Vector2i(x, 9), TacMap.Cover.FULL, TacMap.Mat.BRICK)
+	for y in range(4, 9):
+		c.map.set_wall_w(Vector2i(4, y), TacMap.Cover.FULL, TacMap.Mat.CONCRETE)
+		c.map.set_wall_w(Vector2i(9, y), TacMap.Cover.FULL, TacMap.Mat.CONCRETE)
+	var v := soldier(c, Vector2i(6, 14))
+	var a := soldier(c, Vector2i(6, 6), Unit.Side.ALIEN)
+	a.kind = "bulwark"
+	a.mobility = 3.0
+	a.weapon = Battle.WEAPONS["spine_cannon"]
+	a.known[v.id] = v.pos
+	c.side = Unit.Side.ALIEN
+	var ai = AI.new()
+	var smashed := false
+	for turn in 3:
+		a.pips = 4
+		for e in ai.take_turn(c):
+			if e["type"] == "wall_hit" and e.get("smashed_by", -1) == a.id and e["destroyed"]:
+				smashed = true
+	check(smashed and a.pos.y >= 9, "bulwark: smashes through the brick wall toward a soldier it knows of")
+	check(c.map.wall_n[c.map.idx(Vector2i(6, 4))] == TacMap.Cover.FULL, "bulwark: the concrete wall still stands")
+	check(not Pathing.breakable(c.map, Vector2i(6, 4), Vector2i(6, 3)), "bulwark: concrete can't be smashed")
+	var Data = load("res://sim/campaign_data.gd")
+	check(not Data.alien_mix(1).has("bulwark") and Data.alien_mix(3).count("bulwark") == 2, "bulwark: harder missions mix in Bulwarks")
 
 
 func blank_battle(w: int = 12, h: int = 12):

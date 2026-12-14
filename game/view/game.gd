@@ -185,7 +185,7 @@ func _start_battle(setup: Dictionary) -> void:
 	_clear()
 	tactical = TacticalScene.instantiate()
 	tactical.mission = {"seed": int(setup["seed"]), "squad": setup["squad"], "name": setup["name"],
-		"region_name": _region(setup["region"])}
+		"region_name": _region(setup["region"]), "aliens": setup.get("aliens", [])}
 	tactical.mission_over.connect(_on_mission_over)
 	add_child(tactical)
 	battle = tactical.battle
@@ -447,7 +447,7 @@ func _shots(dir: String) -> void:
 			if flow.launch_blocker() != "":
 				break
 			var ids: Array = flow.suggested_squad()
-			var b = Battle.new(int(cand["seed"]), true, flow.loadout(flow.roster.squad_for(ids)))
+			var b = Battle.new(int(cand["seed"]), true, flow.loadout(flow.roster.squad_for(ids)), cand.get("aliens", []))
 			b.ai_driver = AI.new()
 			Autoplay.play(b, 40)
 			if b.winner != -1:
@@ -488,7 +488,7 @@ func _shots(dir: String) -> void:
 	if setup.is_empty():
 		get_tree().quit(1)
 		return
-	var db = Battle.new(int(setup["seed"]), true, setup["squad"])
+	var db = Battle.new(int(setup["seed"]), true, setup["squad"], setup.get("aliens", []))
 	db.ai_driver = AI.new()
 	Autoplay.play(db, 120)
 	print("campaign-shots: descent winner ", db.winner)

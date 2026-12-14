@@ -84,6 +84,21 @@ const INCIDENT_TYPES := {
 		"ignored_conf": 0, "ignored_bloom": 0, "ignored_conf_all": 0,
 		"salvage": []},
 }
+# The aliens a mission of each tier holds (creator, 2026-12-13: the number of aliens is one lever,
+# tougher breeds another). Same count at tiers 1-3; Bulwarks (docs/ALIENS.md §3.3) take Whisperer
+# places as the tier rises; tier 4 adds a seventh. Playtest numbers.
+const ALIEN_MIX := {
+	1: ["whisperer", "whisperer", "rattler", "whisperer", "rattler", "whisperer"],
+	2: ["whisperer", "bulwark", "rattler", "whisperer", "rattler", "whisperer"],
+	3: ["bulwark", "whisperer", "rattler", "bulwark", "rattler", "whisperer"],
+	4: ["bulwark", "whisperer", "rattler", "bulwark", "rattler", "whisperer", "rattler"],
+}
+
+
+static func alien_mix(tier: int) -> Array:
+	return (ALIEN_MIX[clampi(tier, 1, 4)] as Array).duplicate()
+
+
 const DEATH_CONF_PENALTY := 2         # region confidence lost per soldier killed there
 
 # --- Purchases. "recruit" is fulfilled by the roster owner; campaign only takes the credits.

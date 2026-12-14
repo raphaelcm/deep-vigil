@@ -3,9 +3,13 @@ extends RefCounted
 ## Reads: the map and a set of blocked (occupied) tiles. Writes: nothing (pure queries).
 ##
 ## Costs are in tiles: orthogonal step 1, diagonal 1.5, crossing a low wall +1.
-## Diagonals may not cut wall or object corners. Full walls are impassable.
+## Diagonals may not cut wall or object corners. Full walls are impassable, except to a breaker
+## (the Bulwark), which smashes through low walls and through full walls of wood, glass or brick
+## (BREAK_COST extra); concrete and metal stop it.
 
 const TacMap = preload("res://sim/tac_map.gd")
+
+const BREAK_COST := 2.0
 
 const DIRS := [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
@@ -14,12 +18,14 @@ const DIRS := [
 
 
 ## Cost of a single step from a to neighbor b, or -1 if impassable.
-static func step_cost(map: TacMap, a: Vector2i, b: Vector2i, blocked: Dictionary) -> float:
+static func step_cost(map: TacMap, a: Vector2i, b: Vector2i, blocked: Dictionary, breaker: bool = false) -> float:
 	if not map.walkable(b) or blocked.has(b):
 		return -1.0
 	var d := b - a
 	if abs(d.x) + abs(d.y) == 1:
 		var e := map.edge_between(a, b)
+		if breaker and e != TacMap.Cover.NONE and breakable(map, a, b):
+			return 1.0 + BREAK_COST
 		if e == TacMap.Cover.FULL:
 			return -1.0
 		return 2.0 if e == TacMap.Cover.HALF else 1.0
@@ -35,8 +41,20 @@ static func step_cost(map: TacMap, a: Vector2i, b: Vector2i, blocked: Dictionary
 	return 1.5
 
 
+## A wall a breaker can smash: any low wall, or a full wall of wood, glass or brick (not the map edge).
+static func breakable(map: TacMap, a: Vector2i, b: Vector2i) -> bool:
+	if not map.in_bounds(a) or not map.in_bounds(b):
+		return false
+	var e := map.edge_between(a, b)
+	if e == TacMap.Cover.HALF:
+		return true
+	var k := map.edge_key(a, b)
+	var mat := map.edge_mat(k[0], k[1])
+	return e == TacMap.Cover.FULL and mat in [TacMap.Mat.WOOD, TacMap.Mat.GLASS, TacMap.Mat.BRICK]
+
+
 ## Dijkstra from start up to max_cost. Returns {"cost": {tile: float}, "prev": {tile: tile}}.
-static func reachable(map: TacMap, start: Vector2i, max_cost: float, blocked: Dictionary) -> Dictionary:
+static func reachable(map: TacMap, start: Vector2i, max_cost: float, blocked: Dictionary, breaker: bool = false) -> Dictionary:
 	var cost := {start: 0.0}
 	var prev := {}
 	var heap: Array = [[0.0, start]]
@@ -48,7 +66,7 @@ static func reachable(map: TacMap, start: Vector2i, max_cost: float, blocked: Di
 			continue
 		for d in DIRS:
 			var n: Vector2i = t + d
-			var sc := step_cost(map, t, n, blocked)
+			var sc := step_cost(map, t, n, blocked, breaker)
 			if sc < 0.0:
 				continue
 			var nc := c + sc

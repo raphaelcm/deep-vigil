@@ -11,8 +11,9 @@ extends SceneTree
 ##          --procs=N worker processes (default 2; 1 = run here; each is a full Godot, so mind memory when
 ##          other sessions are running), --out=path (one JSON line per
 ##          mission, for digging). Results do not depend on --procs: each seed is its own run.
-##          --aliens=wwrwrw  aliens per battle, one letter each (w whisperer, r rattler); default the battle's six.
-##          --ranks=0,1,3,5  ranks for --mode=ranks.  --tiers=spread|plus3  campaign battles take
+##          --aliens=wwrwrw  aliens per battle, one letter each (w whisperer, r rattler, b bulwark); default the battle's six.
+##          --ranks=0,1,3,5  ranks for --mode=ranks.  --tiers=game|spread|plus3  campaign battles take
+##          the campaign's own aliens (game) or
 ##          TIER_TABLES[name][tier] aliens (default: every battle gets --aliens, or the battle's six).
 ##
 ## Vigil players: "rush" is tests/autoplay.gd (knows where every alien is, walks at the nearest,
@@ -212,7 +213,7 @@ func fight(seed: int, squad: Array, ranks: Dictionary, policy: String, aliens: A
 func _aliens() -> Array:
 	var out: Array = []
 	for ch in String(opts["aliens"]):
-		out.append("whisperer" if ch == "w" else "rattler")
+		out.append({"w": "whisperer", "b": "bulwark"}.get(ch, "rattler"))
 	return out
 
 
@@ -298,7 +299,11 @@ func campaign(seed: int, policy: String) -> Dictionary:
 				var ranks := {}
 				for id in setup["squad_ids"]:
 					ranks[id] = int(roster.get_soldier(id)["rank"])
-				var aliens: Array = TIER_TABLES[opts["tiers"]][clampi(int(setup["difficulty"]), 1, 6)] if TIER_TABLES.has(opts["tiers"]) else _aliens()
+				var aliens: Array = _aliens()
+				if opts["tiers"] == "game":  # what the campaign itself puts in the battle (campaign_data ALIEN_MIX)
+					aliens = setup.get("aliens", [])
+				elif TIER_TABLES.has(opts["tiers"]):
+					aliens = TIER_TABLES[opts["tiers"]][clampi(int(setup["difficulty"]), 1, 6)]
 				var rec := fight(int(setup["seed"]), setup["squad"], ranks, policy, aliens)
 				rec["type"] = setup["type"]
 				rec["tier"] = setup["difficulty"]

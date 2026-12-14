@@ -23,6 +23,8 @@ func take_turn(b) -> Array:
 		_forget_empty(b, a)
 		if a.kind == "rattler":
 			ev.append_array(_rattler(b, a))
+		elif a.kind == "bulwark":
+			ev.append_array(_bulwark(b, a))
 		else:
 			ev.append_array(_whisperer(b, a))
 	return ev
@@ -61,6 +63,37 @@ func _rattler(b, a: Unit) -> Array:
 		if moved.is_empty():
 			break
 		ev.append_array(moved)
+	return ev
+
+
+# Bulwarks: relentless (docs/ALIENS.md §3.3). They don't look for cover: they shoot what they see,
+# and otherwise walk straight at the nearest soldier they know of, through any wall they can smash.
+func _bulwark(b, a: Unit) -> Array:
+	var ev: Array = []
+	var guard := 0
+	var moved := false
+	while a.alive and a.pips > 0 and b.winner == -1 and guard < 6:
+		guard += 1
+		b.perceive(a)
+		_forget_empty(b, a)
+		var seen: Array = b.seen_by(a)
+		if not seen.is_empty():
+			var mode := "aimed" if a.pips >= 2 else "snap"
+			ev.append_array(b.shoot(a, _best_target(b, a, seen, a.pos, mode)["target"], mode))
+			continue
+		var goal = _nearest_known(a)
+		if goal == null or moved:
+			if goal == null:
+				ev.append_array(_wander(b, a))
+			break
+		moved = true
+		var step = _route_step(b, a, goal, maxi(1, a.pips - 2))  # keep two pips for an aimed shot
+		if step == null:
+			break
+		var mv: Array = b.move(a, step)
+		if mv.is_empty():
+			break
+		ev.append_array(mv)
 	return ev
 
 
@@ -151,7 +184,7 @@ func _wander(b, a: Unit) -> Array:
 ## line, keeps aliens from sticking in dead ends: in the creator's playtest a Whisperer stood in a
 ## walled pocket for 7 turns because every way out first led away from the squad.
 func _route_step(b, a: Unit, goal: Vector2i, pips: int):
-	var full: Dictionary = Pathing.reachable(b.map, a.pos, 1.0e9, b.occupied_except(a))
+	var full: Dictionary = Pathing.reachable(b.map, a.pos, 1.0e9, b.occupied_except(a), a.kind == "bulwark")
 	var target := a.pos
 	var best_d := Los.dist(a.pos, goal)
 	for t in full["cost"]:

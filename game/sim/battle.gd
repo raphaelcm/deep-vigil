@@ -31,6 +31,7 @@ const WEAPONS := {
 	"lmg": {"name": "VG-3 machine gun", "dmg": [4, 6], "optimal": 8, "snap": -15, "aimed": 5, "noise": 14, "terrain": 6},
 	"marksman": {"name": "VM-9 marksman rifle", "dmg": [4, 6], "optimal": 16, "snap": -20, "aimed": 20, "noise": 12, "terrain": 4},
 	"biolauncher": {"name": "bio-launcher", "dmg": [2, 4], "optimal": 9, "snap": -5, "aimed": 10, "noise": 6, "terrain": 3},
+	"spine_cannon": {"name": "spine cannon", "dmg": [4, 6], "optimal": 8, "snap": -10, "aimed": 5, "noise": 16, "terrain": 8},
 	"claws": {"name": "claws", "dmg": [3, 5], "melee": true, "acc": 80, "noise": 2, "terrain": 0},
 }
 const GRENADE := {"name": "frag grenade", "dmg": [3, 5], "radius": 2.0, "range": 10.0, "noise": 20, "terrain": 12}
@@ -158,6 +159,16 @@ func _spawn_aliens(spawns: Array, kinds: Array) -> void:
 			u.reactions = 40
 			u.vision = 16.0
 			u.weapon = WEAPONS["biolauncher"]
+		elif u.kind == "bulwark":  # docs/ALIENS.md §3.3. Playtest numbers.
+			u.role = "Bulwark"
+			u.name = "Bulwark"
+			u.max_hp = 12
+			u.armor = 2
+			u.aim = 55
+			u.mobility = 3.0
+			u.reactions = 35
+			u.vision = 14.0
+			u.weapon = WEAPONS["spine_cannon"]
 		else:
 			u.role = "Rattler"
 			u.name = "Rattler"
@@ -234,7 +245,7 @@ func occupied_except(u: Unit) -> Dictionary:
 ## Tiles reachable with the given number of pips (default: all remaining) plus any banked movement.
 func reachable_for(u: Unit, pips: int = -1) -> Dictionary:
 	var p := u.pips if pips < 0 else pips
-	return Pathing.reachable(map, u.pos, p * u.mobility + u.move_credit, occupied_except(u))
+	return Pathing.reachable(map, u.pos, p * u.mobility + u.move_credit, occupied_except(u), u.kind == "bulwark")
 
 
 ## Pips a move of this many tiles would cost. Each movement pip buys a full band (Mobility tiles);
@@ -357,6 +368,16 @@ func move(u: Unit, dest: Vector2i) -> Array:
 	var segment: Array = [u.pos]
 	var held_logged := {}
 	for step in path:
+		if absi(step.x - u.pos.x) + absi(step.y - u.pos.y) == 1 and map.edge_between(u.pos, step) != TacMap.Cover.NONE:
+			# A Bulwark smashes through the wall in its way (only a breaker's path crosses one it can't step over).
+			if map.edge_between(u.pos, step) == TacMap.Cover.FULL or u.kind == "bulwark":
+				if segment.size() > 1:
+					ev.append({"type": "move", "unit": u.id, "path": segment.duplicate()})
+					segment = [u.pos]
+				var k := map.edge_key(u.pos, step)
+				var smash := _terrain_edge(k[0], k[1], 999, true)
+				smash["smashed_by"] = u.id
+				ev.append(smash)
 		u.pos = step
 		segment.append(step)
 		if u.side == Unit.Side.VIGIL:
@@ -743,6 +764,8 @@ func _damage(target: Unit, amount: int, source: Unit) -> Array:
 	var ev: Array = []
 	if not target.on_map():
 		return ev
+	if target.armor > 0 and amount > 0:
+		amount = maxi(1, amount - target.armor)
 	target.hp -= amount
 	ev.append({"type": "damage", "unit": target.id, "amount": amount, "hp": max(target.hp, 0)})
 	if target.hp <= 0:

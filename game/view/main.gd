@@ -17,6 +17,7 @@ const TrackerScreen = preload("res://view/look/tracker_screen.gd")
 
 const C_WHISPER := Color(0.25, 0.85, 0.95)
 const C_RATTLER := Color(0.62, 0.30, 0.95)
+const C_BULWARK := Color(0.95, 0.5, 0.2)
 const C_PHOSPHOR := Color(0.55, 1.0, 0.55)
 const C_WARN := Color(1.0, 0.62, 0.20)
 const C_TARGET := Color(1.0, 0.22, 0.18)
@@ -112,7 +113,7 @@ func _ready() -> void:
 	if mission.is_empty():
 		battle = Battle.new(seed)
 	else:
-		battle = Battle.new(int(mission["seed"]), true, mission["squad"])
+		battle = Battle.new(int(mission["seed"]), true, mission["squad"], mission.get("aliens", []))
 	battle.ai_driver = AI.new()
 	_build_env()
 	_build_camera()
@@ -365,7 +366,7 @@ func _refresh_units() -> void:
 			if seen_n > 0:
 				pips += "  ◉%d" % seen_n
 		lbl.text = "%s %d/%d%s" % [_short(u) if u.side == Unit.Side.VIGIL else u.role, shown[u.id]["hp"], u.max_hp, pips]
-		lbl.modulate = C_PHOSPHOR if u.side == Unit.Side.VIGIL else (C_WHISPER if u.kind == "whisperer" else C_RATTLER)
+		lbl.modulate = C_PHOSPHOR if u.side == Unit.Side.VIGIL else ({"whisperer": C_WHISPER, "bulwark": C_BULWARK}.get(u.kind, C_RATTLER) as Color)
 	_refresh_marks()
 	select_ring.visible = selected != null and selected.on_map()
 	if select_ring.visible:
@@ -861,6 +862,8 @@ func _hide_hidden() -> void:
 func _step_sound(u) -> String:
 	if u.side == Unit.Side.VIGIL:
 		return "step_boot"
+	if u.kind == "bulwark":
+		return "step_heavy"
 	return "step_rattle" if u.kind == "rattler" else "step_skitter"
 
 
@@ -870,6 +873,8 @@ func _voice(u, pain := false) -> void:
 	var at := _tile_pos(u.pos) + Vector3(0, 1, 0)
 	if u.kind == "rattler":
 		sfx.play("rattler_voice", at, -3.0 if pain else 0.0, 0.12)
+	elif u.kind == "bulwark":
+		sfx.play("bulwark_voice", at, 0.0 if pain else -2.0, 0.1)
 	else:
 		sfx.play("whisper_pain" if pain else "whisper_voice", at, 0.0, 0.12)
 
@@ -882,7 +887,7 @@ func _gun_sound(u) -> String:
 			return "shot_lmg"
 		"VM-9 marksman rifle":
 			return "shot_marksman"
-		"bio-launcher":
+		"bio-launcher", "spine cannon":
 			return "shot_bio"
 	return "shot_rifle"
 
@@ -1008,6 +1013,8 @@ func _play(events: Array) -> void:
 				var key := _wall_key(e["tile"], e["side"])
 				if e["destroyed"]:
 					sfx.play("crumble", _tile_pos(e["tile"]) + Vector3(0, 0.6, 0))
+				if e.has("smashed_by") and battle.vigil_visible.has(e["tile"]):
+					_log("A Bulwark smashes through a wall.")
 				if e["destroyed"] and wall_nodes.has(key):
 					wall_nodes[key].queue_free()
 					wall_nodes.erase(key)
