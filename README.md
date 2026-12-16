@@ -12,7 +12,17 @@ The game is designed to run smoothly on modest hardware, with an Apple M3 laptop
 
 ## Status
 
-Pre-production. There is no code yet. We are reviewing and iterating on the design spec.
+**Paused 2026-12-16.** Everything is on `main`, in working order, in case the project is picked up again.
+
+**What's playable:** a tactical battle (line of sight, cover, crouching, overwatch, grenades, destructible terrain, evacuation, three alien types) inside a weekly campaign (incidents, research, funding, and a roster of soldiers who are promoted, wounded, tired or killed), through to a final mission. It is made in Godot 4.
+
+- **Run it:** `godot --path game`
+- **Test it:** `godot --headless --path game --script res://tests/run_tests.gd`
+- **Build it:** `game/tools/export.sh` (see [PLAYTEST.md](docs/PLAYTEST.md))
+
+**Not built:** soldier trauma and panic, infestation, loadouts and storage, interception, gritty organic sound, and final art.
+
+**To pick it up again:** start with the [roadmap](docs/ROADMAP.md). Section 6 holds open feedback from play, and section 7 holds the decisions made so far. Windows that shatter (2026-12-14) are tested in the rules but haven't been checked by eye in the game.
 
 ## Documents
 
